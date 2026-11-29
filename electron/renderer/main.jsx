@@ -11,11 +11,20 @@ import './style.css';
 const Walkthrough = lazy(() => import('./Walkthrough.jsx'));
 const MapAnalysis = lazy(() => import('./MapAnalysis.jsx'));
 const HospitalFinder = lazy(() => import('./HospitalFinder.jsx'));
+const MosaicStudio = lazy(() => import('./MosaicStudio.jsx'));
+const StationPlanner = lazy(() => import('./StationPlanner.jsx'));
+const PackingStudio = lazy(() => import('./PackingStudio.jsx'));
+const routes = new Set(['map', 'hospitals', 'simulation', 'mosaic', 'stations', 'packing']);
+
+function readRoute() {
+  const route = window.location.hash.slice(2);
+  return routes.has(route) ? route : 'map';
+}
 
 function useHashRoute() {
-  const [route, setRoute] = useState(() => window.location.hash.replace('#/', '') || 'map');
+  const [route, setRoute] = useState(readRoute);
   useEffect(() => {
-    const onChange = () => setRoute(window.location.hash.replace('#/', '') || 'map');
+    const onChange = () => setRoute(readRoute());
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
@@ -111,6 +120,8 @@ function Benchmark({ activePreset }) {
 
 function App() {
   const route = useHashRoute();
+  const previousRoute = useRef(route);
+  const mainRef = useRef(null);
   const [view, setView] = useState('trace');
   const [presetId, setPresetId] = useState(presets[0].id);
   const [stage, setStage] = useState(0);
@@ -120,18 +131,27 @@ function App() {
   const [exportStatus, setExportStatus] = useState('');
   const canvasRef = useRef(null);
   const preset = presets.find(item => item.id === presetId);
-  const points = useMemo(() => generatePoints(preset, seed), [preset]);
-  const result = useMemo(() => solve(points), [points]);
+  const overview = route === 'simulation' && view === 'overview';
+  const points = useMemo(() => overview ? generatePoints(preset, seed) : null, [overview, preset]);
+  const result = useMemo(() => points ? solve(points) : null, [points]);
 
   useEffect(() => {
-    if (!playing) return;
+    if (previousRoute.current === route) return;
+    previousRoute.current = route;
+    setPlaying(false);
+    window.scrollTo(0, 0);
+    mainRef.current?.focus({ preventScroll: true });
+  }, [route]);
+
+  useEffect(() => {
+    if (!playing || !overview) return;
     if (stage === 4) {
       setPlaying(false);
       return;
     }
     const timeout = setTimeout(() => setStage(stage + 1), interval);
     return () => clearTimeout(timeout);
-  }, [playing, stage, interval]);
+  }, [playing, stage, interval, overview]);
 
   function reset() {
     setPlaying(false);
@@ -145,6 +165,7 @@ function App() {
   }
 
   function exportImage(canvas) {
+    if (!canvas) return;
     canvas.toBlob(blob => {
       if (blob) {
         download(blob, 'geoapp.png');
@@ -155,21 +176,32 @@ function App() {
     });
   }
 
-  return <FluentProvider theme={mochaTheme}>
-    <header className="topbar">
-      <div className="shell topbar-inner">
+  return <FluentProvider theme={mochaTheme} className="app-frame">
+    <header className="app-sidebar">
+      <a className="skip-link" href="#main-content" onClick={event => {
+        event.preventDefault();
+        mainRef.current?.focus();
+      }}>Đến nội dung chính</a>
+      <div className="sidebar-inner">
         <a href="#/map" className="brand"><span aria-hidden="true">△</span>GeoApp</a>
         <nav aria-label="Điều hướng">
           <a href="#/map" aria-current={route === 'map' ? 'page' : undefined}>Không gian làm việc</a>
           <a href="#/hospitals" aria-current={route === 'hospitals' ? 'page' : undefined}>Bản đồ bệnh viện</a>
           <a href="#/simulation" aria-current={route === 'simulation' ? 'page' : undefined}>Phòng thuật toán</a>
+          <a href="#/mosaic" aria-current={route === 'mosaic' ? 'page' : undefined}>Tranh Delaunay</a>
+          <a href="#/stations" aria-current={route === 'stations' ? 'page' : undefined}>Tìm vị trí đặt trạm</a>
+          <a href="#/packing" aria-current={route === 'packing' ? 'page' : undefined}>Khung đóng gói</a>
         </nav>
       </div>
     </header>
-    <main className={route === 'map' ? 'shell spatial-shell' : 'shell'}>
+    <main key={route} ref={mainRef} id="main-content" tabIndex={-1}
+      className={route === 'simulation' ? 'shell route-content' : 'shell route-content map-shell'}>
       {route === 'map' && <Suspense fallback={<p role="status">Đang tải bản đồ…</p>}><MapAnalysis /></Suspense>}
       {route === 'hospitals' && <Suspense fallback={<p role="status">Đang tải…</p>}><HospitalFinder /></Suspense>}
-      {route !== 'map' && route !== 'hospitals' && <>
+      {route === 'mosaic' && <Suspense fallback={<p role="status">Đang tải trình dựng tranh…</p>}><MosaicStudio onDownload={download} /></Suspense>}
+      {route === 'stations' && <Suspense fallback={<p role="status">Đang tải bản đồ…</p>}><StationPlanner /></Suspense>}
+      {route === 'packing' && <Suspense fallback={<p role="status">Đang tải trình đo ảnh…</p>}><PackingStudio /></Suspense>}
+      {route === 'simulation' && <>
       <section id="simulation" aria-labelledby="main-title">
         <div className="intro">
           <h1 id="main-title">Phòng thí nghiệm hình học</h1>
@@ -179,7 +211,11 @@ function App() {
           <Button appearance={view === 'trace' ? 'primary' : 'secondary'} aria-pressed={view === 'trace'}
             onClick={() => { setPlaying(false); setView('trace'); }}>Từng bước thuật toán</Button>
           <Button appearance={view === 'overview' ? 'primary' : 'secondary'} aria-pressed={view === 'overview'}
-            onClick={() => setView('overview')}>Tổng quan kết quả</Button>
+            onClick={() => {
+              if (view === 'overview') return;
+              setStage(4);
+              setView('overview');
+            }}>Tổng quan kết quả</Button>
         </div>
         {view === 'trace' ? <Suspense fallback={<p role="status">Đang tải mô phỏng…</p>}>
           <Walkthrough seed={seed} onExport={exportImage} />
@@ -202,7 +238,9 @@ function App() {
             <label htmlFor="preset">Bộ dữ liệu</label>
             <Select id="preset" value={presetId} onChange={(_, data) => {
               setPresetId(data.value);
-              reset();
+              setPlaying(false);
+              setStage(4);
+              setExportStatus('');
             }}>
               {presets.map(item => <option key={item.id} value={item.id}>{formatPreset(item)}</option>)}
             </Select>

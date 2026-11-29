@@ -55,6 +55,7 @@ export default function MapAnalysis() {
   const [source, setSource] = useState(workspace.source);
   const [group, setGroup] = useState(workspace.group);
   const [mode, setMode] = useState('pan');
+  const [mapExpanded, setMapExpanded] = useState(false);
   const [area, setArea] = useState(workspace.area);
   const [corner, setCorner] = useState(null);
   const [areaError, setAreaError] = useState('');
@@ -99,6 +100,7 @@ export default function MapAnalysis() {
           const polygon = L.polygon(cell.polygon.map(latLng), {
             color: colors.voronoi, weight: selected ? 4 : 2,
             fillColor: voronoiFills[index % voronoiFills.length], fillOpacity: selected ? 0.46 : 0.18,
+            className: selected ? 'selected-voronoi-cell' : undefined,
           }).bindTooltip(tooltipText(`${cell.label} · ${fmtArea(cell.areaSquareMeters)}`), { sticky: true }).addTo(layer);
           if (scenario.layer === 'voronoi' && mode === 'pan') {
             polygon.on('click', () => setCellSelection({ result, cell }));
@@ -141,9 +143,11 @@ export default function MapAnalysis() {
   }, [activePoints, area, currentPosition, mode, result, scenario.layer, selectedCell, show]);
 
   useEffect(() => {
-    if (mode !== 'area') return;
+    if (mode === 'pan') return;
     function onEscape(event) {
-      if (event.key === 'Escape' && !resetDialogRef.current?.open) cancelAreaDrawing();
+      if (event.key !== 'Escape' || resetDialogRef.current?.open) return;
+      cancelAreaDrawing();
+      if (mode !== 'area') setStatus('Đã trở về chế độ di chuyển.');
     }
     window.addEventListener('keydown', onEscape);
     return () => window.removeEventListener('keydown', onEscape);
@@ -271,6 +275,7 @@ export default function MapAnalysis() {
     resetBackground();
     setCurrentPosition(null);
     setCellSelection(null);
+    setMapExpanded(false);
     setTab('analysis');
     setStatus('Đã khôi phục không gian làm việc mặc định.');
   }
@@ -375,7 +380,7 @@ export default function MapAnalysis() {
       </form>
     </dialog>
 
-    <div className="spatial-grid">
+    <div className="spatial-grid map-layout" data-map-expanded={mapExpanded}>
       <article className="map-card" aria-label="Không gian bản đồ">
         <div className="map-toolbar">
           <div className="map-tools" aria-label="Công cụ bản đồ">
@@ -390,6 +395,11 @@ export default function MapAnalysis() {
             <button aria-pressed={onlineMap} onClick={toggleBackground}>
               Nền OpenStreetMap
             </button>
+            <button className="map-size" aria-expanded={mapExpanded} onClick={() => setMapExpanded(value => !value)}>
+              {mapExpanded ? 'Thu gọn bản đồ' : 'Mở rộng bản đồ'}
+            </button>
+            {mapExpanded && <button className="map-action-primary" disabled={!activePoints.length || busy}
+              onClick={() => analyze(area)}>Chạy phân tích</button>}
           </div>
         </div>
         <section className="region-strip" aria-labelledby="region-title" data-drawing={drawingArea}>
@@ -404,16 +414,19 @@ export default function MapAnalysis() {
             <button onClick={() => applyArea(null, 'Đã chuyển sang vùng tự động.')} disabled={!area || busy}>Bỏ giới hạn vùng</button>
           </div>
         </section>
-        <div className={`spatial-map mode-${mode}`}>
-          <LeafletMap mapRef={mapRef} online={onlineMap} onTileError={onTileError} onMapClick={onMapClick} />
-          {tileError && onlineMap && <p className="map-message" role="status">{tileErrorMessage}</p>}
-          {!activePoints.length && <p className="map-message">Nhập CSV, GeoJSON hoặc thêm điểm trên bản đồ.</p>}
-        </div>
-        <div className="map-layers" aria-label="Lớp bản đồ">
+        {mapExpanded && status && <p className="expanded-map-status" role="status">{status}</p>}
+        <div className="map-layers" role="group" aria-label="Lớp bản đồ">
           {layerItems.map(([key, name]) => <button key={key} aria-pressed={Boolean(show[key] && (key !== 'area' || area))}
             disabled={key === 'area' && !area} onClick={() => setShow(old => ({ ...old, [key]: !old[key] }))}>
             <i style={{ backgroundColor: colors[key] }} />{name}
           </button>)}
+        </div>
+        <div className={`spatial-map mode-${mode}`}>
+          <LeafletMap mapRef={mapRef} online={onlineMap} onTileError={onTileError} onMapClick={onMapClick} />
+          {mode === 'add' && <p className="map-hint" role="status">Bấm bản đồ để thêm điểm. <kbd>Esc</kbd> để thoát.</p>}
+          {mode === 'locate' && <p className="map-hint" role="status">Bấm bản đồ để đánh dấu vị trí.</p>}
+          {tileError && onlineMap && <p className="map-message" role="status">{tileErrorMessage}</p>}
+          {!activePoints.length && mode === 'pan' && !tileError && <p className="map-message">Nhập CSV, GeoJSON hoặc thêm điểm trên bản đồ.</p>}
         </div>
       </article>
 
@@ -481,10 +494,10 @@ export default function MapAnalysis() {
             <p className="spatial-note">CSV dùng cột longitude, latitude và tùy chọn label, category. GeoJSON dùng các đối tượng Point.</p>
           </>}
         </div>
-        <div className="inspector-footer">
+        {!mapExpanded && <div className="inspector-footer">
           <button className="geo-button geo-primary" disabled={!activePoints.length || busy} onClick={() => analyze(area)}>Chạy phân tích</button>
           <p role="status">{status || 'Thêm điểm hoặc chọn một lớp để khảo sát kết quả.'}</p>
-        </div>
+        </div>}
       </aside>
     </div>
     <footer className="spatial-footer">

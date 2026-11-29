@@ -1,0 +1,178 @@
+.mosaic-studio {
+  min-width: 0;
+}
+
+.mosaic-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-bottom: 18px;
+}
+
+.mosaic-heading .intro {
+  margin-bottom: 0;
+}
+
+.mosaic-studio button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.mosaic-studio button:disabled {
+  cursor: default;
+  opacity: .5;
+}
+
+.mosaic-studio button:focus-visible,
+.mosaic-studio input:focus-visible {
+  outline: 2px solid var(--geo-accent);
+  outline-offset: 2px;
+}
+
+.mosaic-studio .mosaic-import {
+  background: var(--geo-accent);
+  border-color: var(--geo-accent);
+  color: var(--geo-on-accent);
+}
+
+.mosaic-studio .mosaic-import:hover,
+.mosaic-studio .mosaic-import:active {
+  background: var(--geo-accent-hover);
+  border-color: var(--geo-accent-hover);
+}
+
+.mosaic-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  padding: 9px 12px;
+  margin-bottom: 14px;
+}
+
+.mosaic-layer-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.mosaic-layer-buttons .geo-button {
+  min-height: 36px;
+  border-color: transparent;
+  color: var(--geo-secondary);
+}
+
+.mosaic-layer-buttons button[aria-pressed="true"] {
+  background: var(--geo-tint);
+  border-color: var(--geo-border);
+  color: var(--geo-accent);
+}
+
+.mosaic-budget {
+  display: flex;
+  flex: 0 1 280px;
+  align-items: center;
+  gap: 10px;
+}
+
+.mosaic-budget label {
+  white-space: nowrap;
+  font-size: .83rem;
+}
+
+.mosaic-budget input {
+  flex: 1;
+  min-width: 70px;
+  accent-color: var(--geo-accent);
+}
+
+.mosaic-budget output {
+  min-width: 4ch;
+  text-align: right;
+  color: var(--geo-accent);
+  font-size: .87rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.mosaic-workbench {
+  display: grid;
+  gap: 14px;
+}
+
+.mosaic-compare {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 315px), 1fr));
+}
+
+.mosaic-preview {
+  margin: 0;
+  overflow: hidden;
+  animation: route-in var(--geo-motion) var(--geo-ease);
+}
+
+.mosaic-preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-height: 62px;
+  padding: 10px 13px;
+  border-bottom: 1px solid var(--geo-border);
+}
+
+.mosaic-preview-heading h2 {
+  font-size: .98rem;
+}
+
+.mosaic-preview-heading p {
+  font-size: .79rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mosaic-art,
+.mosaic-placeholder {
+  display: grid;
+  place-items: center;
+  height: clamp(230px, 49dvh, 610px);
+  background: var(--geo-map);
+}
+
+.mosaic-art canvas {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+
+.mosaic-placeholder {
+  padding: 14px;
+  grid-column: 1 / -1;
+}
+
+.mosaic-footnote {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  padding-block: 10px;
+  font-size: .79rem;
+}
+
+.mosaic-source {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mosaic-source strong {
+  color: var(--geo-ink);
+}
+
+@media (max-width: 700px) {
+  .mosaic-art, .mosaic-placeholder { height: clamp(190px, 42dvh, 420px); }
+}

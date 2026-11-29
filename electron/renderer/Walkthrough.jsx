@@ -76,8 +76,10 @@ export default function Walkthrough({ seed, onExport }) {
         </div>}
       </div>
       <div className="trace-description" aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
-        <h3>{frame.title}</h3>
-        <p>{frame.description}</p>
+        <div className="trace-step" key={index}>
+          <h3>{frame.title}</h3>
+          <p>{frame.description}</p>
+        </div>
       </div>
     </article>
     <aside className="panel controls" aria-labelledby="trace-controls-title">

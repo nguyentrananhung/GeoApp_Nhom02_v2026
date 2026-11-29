@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { Button, Checkbox, Select } from '@fluentui/react-components';
+import { Button, Checkbox } from '@fluentui/react-components';
 import { LeafletMap, tileErrorMessage, tooltipText, useMapBackground } from './LeafletMap.jsx';
 import { specialties, searchHospitals } from './hospitals.js';
 import { useCurrentLocation } from './currentLocation.js';
@@ -16,6 +16,13 @@ async function loadLocalData(url, signal) {
 
 const latLng = ([lon, lat]) => [lat, lon];
 const routeColors = [mocha.blue, mocha.mauve, mocha.peach];
+const filterModes = { And: 'Phải có tất cả (AND)', Or: 'Có một trong số (OR)' };
+const routingCriteria = { ShortestDistance: 'Ngắn nhất (km)', FastestRoute: 'Nhanh nhất (thời gian)' };
+const normalizeSpecialty = value => value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replaceAll('đ', 'd').trim();
+const specialtyGroups = [...new Set(specialties.map(specialty => specialty.category))].map(category => ({
+  category,
+  items: specialties.filter(specialty => specialty.category === category),
+}));
 
 const fmtM = m => (m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${m.toFixed(0)} m`);
 const fmtTime = s => {
@@ -24,13 +31,28 @@ const fmtTime = s => {
   return min > 0 ? `${min} phút ${Math.round(s % 60)} giây` : `${Math.round(s)} giây`;
 };
 
+function HospitalDropdown({ id, label, value, options, onChange }) {
+  return <div className="hospital-field">
+    <label htmlFor={id}>{label}</label>
+    <select id={id} name={id} className="hospital-dropdown" value={value}
+      onChange={event => onChange(event.currentTarget.value)}>
+      {Object.entries(options).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+    </select>
+  </div>;
+}
+
 export default function HospitalFinder() {
   const mapRef = useRef(null);
   const searchRef = useRef(null);
+  const revealedSummaryRef = useRef(null);
+  const specialtyListRef = useRef(null);
   const { locating, locate, cancelLocation } = useCurrentLocation();
   const [hospitals, setHospitals] = useState([]);
   const [user, setUser] = useState([105.8342, 21.0278]);
+  const [pickingOrigin, setPickingOrigin] = useState(false);
+  const [mapExpanded, setMapExpanded] = useState(false);
   const [selected, setSelected] = useState(['emergency_general']);
+  const [specialtyQuery, setSpecialtyQuery] = useState('');
   const [serviceFilter, setServiceFilter] = useState('');
   const [requireEmergency, setRequireEmergency] = useState(true);
   const [includeUnverified, setIncludeUnverified] = useState(true);
@@ -44,6 +66,15 @@ export default function HospitalFinder() {
   const optimalHospital = summary?.optimalByRoad?.match.hospital;
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('Chọn vị trí xuất phát và nhu cầu chuyên khoa, sau đó bấm Tìm bệnh viện tối ưu.');
+
+  useEffect(() => {
+    if (!pickingOrigin) return;
+    function onEscape(event) {
+      if (event.key === 'Escape') setPickingOrigin(false);
+    }
+    window.addEventListener('keydown', onEscape);
+    return () => window.removeEventListener('keydown', onEscape);
+  }, [pickingOrigin]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -62,6 +93,8 @@ export default function HospitalFinder() {
     if (!mapRef.current) return;
     const map = mapRef.current;
     const layer = L.layerGroup().addTo(map);
+    const reveal = summary && revealedSummaryRef.current !== summary && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    revealedSummaryRef.current = summary;
     L.circleMarker([user[1], user[0]], { radius: 8, color: mocha.yellow, fillOpacity: 0.9 })
       .bindTooltip('Vị trí của bạn').addTo(layer);
     if (show.hospitals) {
@@ -89,11 +122,20 @@ export default function HospitalFinder() {
         if (!(i === 0 ? show.routes : show.altRoutes)) return;
         const color = routeColors[i];
         if (r.route.length > 1) {
-          L.polyline(r.route.map(latLng), {
+          const route = L.polyline(r.route.map(latLng), {
             color, weight: i === 0 ? 4 : 2, opacity: 0.9, smoothFactor: 0,
             dashArray: summary.usesFallbackGrid ? '8 6' : undefined,
           }).bindTooltip(tooltipText(summary.usesFallbackGrid ? 'Tuyến trên lưới mô phỏng' : r.match.hospital.name))
             .addTo(layer);
+          if (r.isOptimalByRoad && reveal) {
+            const path = route.getElement();
+            if (summary.usesFallbackGrid) {
+              path?.classList.add('simulated-route-reveal');
+            } else {
+              path?.setAttribute('pathLength', '1');
+              path?.classList.add('optimal-route-reveal');
+            }
+          }
         }
         for (const link of r.accessLinks) {
           L.polyline(link.map(latLng), { color, weight: 2, dashArray: '3 5' })
@@ -105,7 +147,7 @@ export default function HospitalFinder() {
       const position = [optimalHospital.latitude, optimalHospital.longitude];
       const label = `Tối ưu · ${optimalHospital.name}`;
       const pin = L.marker(position, {
-        icon: L.divIcon({ className: 'optimal-hospital-pin', iconSize: [24, 24] }),
+        icon: L.divIcon({ className: `optimal-hospital-pin${reveal ? ' optimal-hospital-appearing' : ''}`, iconSize: [24, 24] }),
         bubblingMouseEvents: false,
       }).bindTooltip(tooltipText(label), {
         className: 'optimal-hospital-tooltip', permanent: true, direction: 'top', offset: [0, -16],
@@ -133,6 +175,7 @@ export default function HospitalFinder() {
     const controller = new AbortController();
     searchRef.current = controller;
     setSummary(null);
+    setPickingOrigin(false);
     setBusy(true);
     setStatus('Đang tìm bệnh viện tối ưu…');
     try {
@@ -173,96 +216,153 @@ export default function HospitalFinder() {
   }
 
   function locateUser() {
+    setPickingOrigin(false);
     setStatus('Đang lấy vị trí hiện tại…');
     void locate(({ longitude, latitude }) => {
       setUser([longitude, latitude]);
       mapRef.current?.setView([latitude, longitude], Math.max(mapRef.current.getZoom(), 14), { animate: false });
       invalidateSearch('Đã dùng vị trí hiện tại làm điểm xuất phát. Bấm tìm để cập nhật kết quả.');
-    }, message => setStatus(`${message} Bạn cũng có thể bấm trên bản đồ để chọn điểm xuất phát.`));
+    }, message => {
+      setPickingOrigin(true);
+      setStatus(`${message} Bấm trên bản đồ để chọn điểm xuất phát.`);
+    });
+  }
+
+  function selectOrigin(lon, lat) {
+    if (!pickingOrigin) return;
+    if (lat < -80 || lat > 84) {
+      setStatus('Chọn điểm xuất phát trong phạm vi vĩ độ −80 đến 84.');
+      return;
+    }
+    const { lng } = L.latLng(lat, lon).wrap();
+    cancelLocation();
+    setPickingOrigin(false);
+    setUser([lng, lat]);
+    invalidateSearch(`Đã cập nhật vị trí xuất phát: ${lng.toFixed(5)}, ${lat.toFixed(5)}. Bấm tìm để cập nhật kết quả.`);
   }
 
   function toggleSpecialty(id) {
     changeFilter(setSelected, s => (s.includes(id) ? s.filter(x => x !== id) : [...s, id]));
   }
 
+  const specialtyTerm = normalizeSpecialty(specialtyQuery);
+  const visibleSpecialtyGroups = specialtyTerm ? specialtyGroups.map(group => ({
+    ...group,
+    items: group.items.filter(specialty => normalizeSpecialty(specialty.name).includes(specialtyTerm)),
+  })).filter(group => group.items.length) : specialtyGroups;
+
+  const searchButton = <Button appearance="primary" disabled={busy || !hospitals.length || pickingOrigin} onClick={search}>
+    {busy && <span className="search-spinner" aria-hidden="true" />}
+    {busy ? 'Đang tìm…' : 'Tìm bệnh viện tối ưu'}
+  </Button>;
+
   return <section id="hospital-page" aria-labelledby="hospital-title">
     <div className="intro">
       <h1 id="hospital-title">Bản đồ bệnh viện</h1>
       <p>Lọc bệnh viện mẫu theo chuyên khoa, xem vùng Voronoi và so sánh tuyến Dijkstra, A*.</p>
     </div>
-    <div className="workspace">
+    <div className="workspace map-layout" data-map-expanded={mapExpanded}>
       <article className="panel graph">
         <div className="heading">
           <div><h2>Bản đồ</h2><p>Vị trí: {user[0].toFixed(5)}, {user[1].toFixed(5)} · {hospitals.length} bệnh viện mẫu</p></div>
           <div className="actions">
+            <Button aria-pressed={pickingOrigin} onClick={() => {
+              cancelLocation();
+              setPickingOrigin(value => !value);
+            }}>Chọn điểm xuất phát</Button>
             <Button onClick={locateUser} disabled={locating}>{locating ? 'Đang định vị…' : 'Vị trí hiện tại'}</Button>
             <Button aria-pressed={onlineMap} onClick={toggleBackground}>
               Nền OpenStreetMap
             </Button>
+            <Button className="map-size" aria-expanded={mapExpanded} onClick={() => setMapExpanded(value => !value)}>
+              {mapExpanded ? 'Thu gọn bản đồ' : 'Mở rộng bản đồ'}
+            </Button>
+            {mapExpanded && searchButton}
           </div>
         </div>
-        <div className="spatial-map hospital-map">
-          <LeafletMap mapRef={mapRef} center={[user[1], user[0]]} online={onlineMap} onTileError={onTileError} onMapClick={(lon, lat) => {
-            cancelLocation();
-            setUser([lon, lat]);
-            invalidateSearch(`Đã cập nhật vị trí xuất phát: ${lon.toFixed(5)}, ${lat.toFixed(5)}. Bấm tìm để cập nhật kết quả.`);
-          }} />
-          {onlineMap && tileError && <p className="map-message" role="status">{tileErrorMessage}</p>}
-        </div>
-        <ul className="legend" aria-label="Chú giải">
+        {mapExpanded && <p className="expanded-map-status" role="status">{status}</p>}
+        <ul className="legend" aria-label="Lớp bản đồ">
           <li><Checkbox checked={show.hospitals} onChange={(_, d) => setShow(s => ({ ...s, hospitals: d.checked === true }))} label={optimalHospital ? 'Bệnh viện khác' : 'Bệnh viện'} /></li>
           <li><Checkbox checked={show.voronoi} onChange={(_, d) => setShow(s => ({ ...s, voronoi: d.checked === true }))} label="Ô Voronoi" /></li>
           <li><Checkbox checked={show.roads} onChange={(_, d) => setShow(s => ({ ...s, roads: d.checked === true }))} label="Mạng đường" /></li>
           <li><Checkbox checked={show.routes} onChange={(_, d) => setShow(s => ({ ...s, routes: d.checked === true }))} label="Tuyến tối ưu" /></li>
           <li><Checkbox checked={show.altRoutes} onChange={(_, d) => setShow(s => ({ ...s, altRoutes: d.checked === true }))} label="Tuyến thay thế" /></li>
         </ul>
+        <div className={`spatial-map hospital-map${pickingOrigin ? ' mode-locate' : ''}`}>
+          <LeafletMap mapRef={mapRef} center={[user[1], user[0]]} online={onlineMap} onTileError={onTileError} onMapClick={selectOrigin} />
+          {pickingOrigin && <div className="origin-picker map-hint">
+            <span role="status">Bấm bản đồ để đặt điểm xuất phát. <kbd>Esc</kbd> để hủy.</span>
+            <button className="geo-button" onClick={() => {
+              const center = mapRef.current?.getCenter();
+              if (center) selectOrigin(center.lng, center.lat);
+            }}>Dùng tâm bản đồ</button>
+          </div>}
+          {onlineMap && tileError && <p className="map-message" role="status">{tileErrorMessage}</p>}
+        </div>
         {summary?.optimalByRoad && !summary.usesFallbackGrid &&
-          <p>Đoạn nét đứt nối vị trí xuất phát hoặc bệnh viện đến nút đường gần nhất.</p>}
-        {summary?.topHospitals.length > 0 && <table className="hospital-table">
-          <thead><tr><th>#</th><th>Bệnh viện</th><th>Đường chim bay</th><th>Đường đi</th><th>Thời gian ước tính</th><th>Ghi chú</th></tr></thead>
-          <tbody>{summary.topHospitals.map(r => <tr key={r.match.hospital.id} className={r.isOptimalByRoad ? 'hospital-optimal-row' : undefined}>
-            <td>{r.rank}</td>
-            <th scope="row">{r.match.hospital.name}
-              {r.isOptimalByRoad && <span className="hospital-optimal-label">Tối ưu theo đường</span>}
-            </th>
-            <td>{fmtM(r.straightLineMeters)}{r.isNearestStraightLine ? ' ⭐' : ''}</td>
-            <td>{r.roadMeters == null ? '—' : fmtM(r.roadMeters)}</td>
-            <td>{fmtTime(r.durationSeconds)}</td>
-            <td>Dijkstra {r.dijkstraVisited ?? '—'} nút · A* {r.aStarVisited ?? '—'} nút</td>
-          </tr>)}</tbody>
-        </table>}
+          <p className="route-note">Đoạn nét đứt nối vị trí xuất phát hoặc bệnh viện đến nút đường gần nhất.</p>}
+        {summary?.topHospitals.length > 0 && <div className="hospital-results" role="region" aria-label="Kết quả tìm bệnh viện" tabIndex={0}>
+          <table className="hospital-table">
+            <thead><tr><th scope="col">#</th><th scope="col">Bệnh viện</th><th scope="col">Đường chim bay</th><th scope="col">Đường đi</th><th scope="col">Thời gian ước tính</th><th scope="col">Ghi chú</th></tr></thead>
+            <tbody>{summary.topHospitals.map(r => <tr key={r.match.hospital.id} className={r.isOptimalByRoad ? 'hospital-optimal-row' : undefined}>
+              <td>{r.rank}</td>
+              <th scope="row">{r.match.hospital.name}
+                {r.isOptimalByRoad && <span className="hospital-optimal-label">Tối ưu theo đường</span>}
+              </th>
+              <td>{fmtM(r.straightLineMeters)}{r.isNearestStraightLine ? ' ⭐' : ''}</td>
+              <td>{r.roadMeters == null ? '—' : fmtM(r.roadMeters)}</td>
+              <td>{fmtTime(r.durationSeconds)}</td>
+              <td>Dijkstra {r.dijkstraVisited ?? '—'} nút · A* {r.aStarVisited ?? '—'} nút</td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
       </article>
       <aside className="panel controls" aria-labelledby="hospital-controls-title">
         <h2 id="hospital-controls-title">Nhu cầu y tế</h2>
+        {!mapExpanded && <>
+          <div className="hospital-search">{searchButton}</div>
+          <p className="hospital-status" role="status">{status}</p>
+        </>}
+        <fieldset className="algorithm-switch">
+          <legend>Thuật toán hiển thị tuyến</legend>
+          <div className="algorithm-segments" data-algorithm={algorithm === 'A*' ? 'astar' : 'dijkstra'}>
+            {['A*', 'Dijkstra'].map(name => <label key={name}>
+              <input className="sr-only" type="radio" name="route-algorithm" checked={algorithm === name}
+                onChange={() => changeFilter(setAlgorithm, name)} />
+              <span>{name}</span>
+            </label>)}
+          </div>
+        </fieldset>
         <fieldset className="specialty-list">
           <legend>Chuyên khoa bắt buộc</legend>
-          {specialties.map(s => <Checkbox key={s.id} checked={selected.includes(s.id)}
-            onChange={() => toggleSpecialty(s.id)} label={`${s.name} (${s.category})`} />)}
+          <div className="specialty-tools">
+            <input type="search" className="text-input" aria-label="Tìm chuyên khoa" placeholder="Tìm chuyên khoa…"
+              value={specialtyQuery} onChange={event => {
+                setSpecialtyQuery(event.target.value);
+                specialtyListRef.current.scrollTop = 0;
+              }} />
+            <p>Đã chọn {selected.length}</p>
+          </div>
+          <div className="specialty-options" ref={specialtyListRef}>
+            {visibleSpecialtyGroups.map(({ category, items }) => <div className="specialty-group" key={category}>
+              <h3>{category}</h3>
+              {items.map(specialty => <button className="specialty-option" type="button" key={specialty.id}
+                aria-pressed={selected.includes(specialty.id)} onClick={() => toggleSpecialty(specialty.id)}>
+                {specialty.name}
+              </button>)}
+            </div>)}
+            {!visibleSpecialtyGroups.length && <p className="specialty-empty" role="status">Không tìm thấy chuyên khoa phù hợp.</p>}
+          </div>
         </fieldset>
         <label htmlFor="svc">Dịch vụ (tùy chọn)</label>
         <input id="svc" className="text-input" value={serviceFilter} onChange={e => changeFilter(setServiceFilter, e.target.value)} placeholder="vd: Cấp cứu" />
         <Checkbox checked={requireEmergency} onChange={(_, d) => changeFilter(setRequireEmergency, d.checked === true)} label="Yêu cầu khoa cấp cứu xác minh" />
         <Checkbox checked={includeUnverified} onChange={(_, d) => changeFilter(setIncludeUnverified, d.checked === true)} label="Cho phép cấp cứu chưa xác minh (dự phòng)" />
-        <label htmlFor="fmode">Chế độ lọc chuyên khoa</label>
-        <Select id="fmode" value={filterMode} onChange={(_, d) => changeFilter(setFilterMode, d.value)}>
-          <option value="And">Phải có tất cả (AND)</option>
-          <option value="Or">Có một trong số (OR)</option>
-        </Select>
-        <label htmlFor="crit">Tiêu chí đường đi</label>
-        <Select id="crit" value={criterion} onChange={(_, d) => changeFilter(setCriterion, d.value)}>
-          <option value="ShortestDistance">Ngắn nhất (km)</option>
-          <option value="FastestRoute">Nhanh nhất (thời gian)</option>
-        </Select>
-        <label htmlFor="algo">Thuật toán hiển thị tuyến</label>
-        <Select id="algo" value={algorithm} onChange={(_, d) => changeFilter(setAlgorithm, d.value)}>
-          <option value="A*">A*</option>
-          <option value="Dijkstra">Dijkstra</option>
-        </Select>
+        <HospitalDropdown id="fmode" label="Chế độ lọc chuyên khoa" value={filterMode} options={filterModes}
+          onChange={value => changeFilter(setFilterMode, value)} />
+        <HospitalDropdown id="crit" label="Tiêu chí đường đi" value={criterion} options={routingCriteria}
+          onChange={value => changeFilter(setCriterion, value)} />
         <Checkbox checked={useOverpass} onChange={(_, d) => changeFilter(setUseOverpass, d.checked === true)} label="Tải mạng đường OSM trực tuyến qua Overpass" />
-        <Button appearance="primary" disabled={busy || !hospitals.length} onClick={search}>
-          {busy ? 'Đang tìm…' : 'Tìm bệnh viện tối ưu'}
-        </Button>
-        <p className="status" role="status">{status}</p>
       </aside>
     </div>
   </section>;

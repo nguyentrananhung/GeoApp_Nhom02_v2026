@@ -6,6 +6,8 @@ GeoApp là dự án học thuật của Nhóm 02 về bao lồi, Delaunay và Vo
 
 - `electron/renderer/geometry.js` và `electron/renderer/trace.js` xử lý hình học và mô phỏng. `electron/renderer/benchmark.worker.js` chạy benchmark.
 - Trong `electron/renderer/`, `MapAnalysis.jsx`, `mapAnalysis.js` và `spatialData.js` phụ trách demo bản đồ và nhập xuất CSV/GeoJSON. `HospitalFinder.jsx`, `hospitals.js` và `routing.js` phụ trách demo bệnh viện và định tuyến.
+- `MosaicStudio.jsx` phụ trách màn hình Tranh Delaunay. `mosaic.js` tìm cạnh, góc và dựng tranh trong `mosaic.worker.js` để giữ giao diện phản hồi khi xử lý ảnh.
+- `StationPlanner.jsx` và `stationCoverage.js` phụ trách đề xuất vị trí trạm bằng Voronoi trong một ranh giới. `PackingStudio.jsx` và `packing.js` phụ trách tách nền, bao lồi và khung xoay. Hai demo ảnh dùng chung `localImage.js` để đọc ảnh cục bộ.
 - `electron/main.cjs` mở cửa sổ và phục vụ bản build do Vite tạo. `electron/package.mjs` đóng gói bản Windows portable.
 - `src/GeoApp.Core.TV1/` chứa bao lồi và Delaunay. `src/GeoApp.Core.TV2/` chứa Voronoi. Các mô hình và interface dùng chung nằm trong `src/GeoApp.Core/`.
 - `src/GeoApp.IO/` đọc dữ liệu. `src/GeoApp.UI/` là CLI. `src/GeoApp.Desktop/` là ứng dụng Blazor.
@@ -25,10 +27,13 @@ GeoApp là dự án học thuật của Nhóm 02 về bao lồi, Delaunay và Vo
 
 | Công việc | Skill hoặc công cụ cục bộ |
 | --- | --- |
-| Giao diện và màu sắc | `frontend-design` và `vercel-react-best-practices`. [Skill React của Vercel](https://github.com/vercel-labs/agent-skills/tree/main/skills/react-best-practices) |
+| Giao diện và màu sắc | `frontend-design` cho bố cục và hệ màu. `vercel-react-best-practices` cho state và render React. [Frontend Design](https://github.com/anthropics/skills/tree/main/skills/frontend-design) · [React Best Practices](https://github.com/vercel-labs/agent-skills/tree/main/skills/react-best-practices) |
+| Rà soát tương tác giao diện | `web-design-guidelines` cho focus, bàn phím, biểu mẫu và giảm chuyển động. Khi sửa dropdown, kiểm tra mở, chọn và đóng ở cuối trang bằng chuột lẫn bàn phím. [Web Design Guidelines](https://github.com/vercel-labs/agent-skills/tree/main/skills/web-design-guidelines) |
 | Điều tra và sửa lỗi | Superpowers `systematic-debugging`, `test-driven-development` và `verification-before-completion`. Tái hiện lỗi rồi chạy lại cùng thao tác trên bản đã sửa. |
 | Kiểm tra Electron | `playwright` với Electron cục bộ. Dùng `npm test` cho hình học và `npm run build` để kiểm tra gói giao diện. |
 | Token của workspace Supernova | `token-migration` là skill tùy chọn cho dự án có token xuất từ Supernova. Chỉ kết nối workspace theo yêu cầu riêng. Theme GeoApp dùng bảng màu Catppuccin công khai. [Skill Supernova](https://github.com/Supernova-Studio/skills/tree/main/skills/token-migration) |
+
+Tham khảo Raycast cho thao tác bàn phím và trạng thái đang chọn. Tham khảo Jira và Notion cho việc giữ điều hướng tách khỏi vùng nội dung đang cuộn. [Raycast](https://manual.raycast.com/keyboard-shortcuts) · [Jira](https://support.atlassian.com/jira-software-cloud/docs/what-is-the-new-navigation-in-jira/) · [Notion](https://www.notion.com/help/navigate-with-the-sidebar)
 
 ## Kiểm chứng
 

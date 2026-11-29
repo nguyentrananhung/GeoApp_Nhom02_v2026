@@ -60,7 +60,7 @@ export function LeafletMap({ center = [21.0285, 105.8542], zoom = 13, onMapClick
     L.control.scale({ imperial: false }).addTo(map);
     map.on('click', e => clickRef.current?.(e.latlng.lng, e.latlng.lat));
     mapRef.current = map;
-    const resize = new ResizeObserver(() => map.invalidateSize({ pan: false }));
+    const resize = new ResizeObserver(() => map.invalidateSize({ animate: false, debounceMoveend: true }));
     resize.observe(containerRef.current);
     return () => {
       resize.disconnect();
