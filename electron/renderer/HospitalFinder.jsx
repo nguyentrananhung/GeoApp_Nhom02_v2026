@@ -41,6 +41,7 @@ export default function HospitalFinder() {
   const { onlineMap, tileError, toggleBackground, onTileError } = useMapBackground();
   const [show, setShow] = useState({ hospitals: true, voronoi: true, roads: false, routes: true, altRoutes: true });
   const [summary, setSummary] = useState(null);
+  const optimalHospital = summary?.optimalByRoad?.match.hospital;
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('Chọn vị trí xuất phát và nhu cầu chuyên khoa, sau đó bấm Tìm bệnh viện tối ưu.');
 
@@ -65,6 +66,7 @@ export default function HospitalFinder() {
       .bindTooltip('Vị trí của bạn').addTo(layer);
     if (show.hospitals) {
       for (const h of hospitals) {
+        if (h.id === optimalHospital?.id) continue;
         L.circleMarker([h.latitude, h.longitude], { radius: 5, color: mocha.red, fillOpacity: 0.8 })
           .bindTooltip(tooltipText(h.name)).addTo(layer);
       }
@@ -99,8 +101,19 @@ export default function HospitalFinder() {
         }
       });
     }
+    if (optimalHospital) {
+      const position = [optimalHospital.latitude, optimalHospital.longitude];
+      const label = `Tối ưu · ${optimalHospital.name}`;
+      const pin = L.marker(position, {
+        icon: L.divIcon({ className: 'optimal-hospital-pin', iconSize: [24, 24] }),
+        bubblingMouseEvents: false,
+      }).bindTooltip(tooltipText(label), {
+        className: 'optimal-hospital-tooltip', permanent: true, direction: 'top', offset: [0, -16],
+      }).on('click', () => map.panTo(position, { animate: false })).addTo(layer);
+      pin.getElement()?.setAttribute('aria-label', label);
+    }
     return () => layer.remove();
-  }, [user, hospitals, summary, show]);
+  }, [user, hospitals, summary, show, optimalHospital]);
 
   function invalidateSearch(message = 'Tiêu chí đã thay đổi. Bấm tìm để cập nhật kết quả.') {
     searchRef.current?.abort();
@@ -197,7 +210,7 @@ export default function HospitalFinder() {
           {onlineMap && tileError && <p className="map-message" role="status">{tileErrorMessage}</p>}
         </div>
         <ul className="legend" aria-label="Chú giải">
-          <li><Checkbox checked={show.hospitals} onChange={(_, d) => setShow(s => ({ ...s, hospitals: d.checked === true }))} label="Bệnh viện" /></li>
+          <li><Checkbox checked={show.hospitals} onChange={(_, d) => setShow(s => ({ ...s, hospitals: d.checked === true }))} label={optimalHospital ? 'Bệnh viện khác' : 'Bệnh viện'} /></li>
           <li><Checkbox checked={show.voronoi} onChange={(_, d) => setShow(s => ({ ...s, voronoi: d.checked === true }))} label="Ô Voronoi" /></li>
           <li><Checkbox checked={show.roads} onChange={(_, d) => setShow(s => ({ ...s, roads: d.checked === true }))} label="Mạng đường" /></li>
           <li><Checkbox checked={show.routes} onChange={(_, d) => setShow(s => ({ ...s, routes: d.checked === true }))} label="Tuyến tối ưu" /></li>
@@ -207,11 +220,13 @@ export default function HospitalFinder() {
           <p>Đoạn nét đứt nối vị trí xuất phát hoặc bệnh viện đến nút đường gần nhất.</p>}
         {summary?.topHospitals.length > 0 && <table className="hospital-table">
           <thead><tr><th>#</th><th>Bệnh viện</th><th>Đường chim bay</th><th>Đường đi</th><th>Thời gian ước tính</th><th>Ghi chú</th></tr></thead>
-          <tbody>{summary.topHospitals.map(r => <tr key={r.match.hospital.id}>
+          <tbody>{summary.topHospitals.map(r => <tr key={r.match.hospital.id} className={r.isOptimalByRoad ? 'hospital-optimal-row' : undefined}>
             <td>{r.rank}</td>
-            <th scope="row">{r.match.hospital.name}</th>
+            <th scope="row">{r.match.hospital.name}
+              {r.isOptimalByRoad && <span className="hospital-optimal-label">Tối ưu theo đường</span>}
+            </th>
             <td>{fmtM(r.straightLineMeters)}{r.isNearestStraightLine ? ' ⭐' : ''}</td>
-            <td>{r.roadMeters == null ? '—' : fmtM(r.roadMeters)}{r.isOptimalByRoad ? ' ✔' : ''}</td>
+            <td>{r.roadMeters == null ? '—' : fmtM(r.roadMeters)}</td>
             <td>{fmtTime(r.durationSeconds)}</td>
             <td>Dijkstra {r.dijkstraVisited ?? '—'} nút · A* {r.aStarVisited ?? '—'} nút</td>
           </tr>)}</tbody>

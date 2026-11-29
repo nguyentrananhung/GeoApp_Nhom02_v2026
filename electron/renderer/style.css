@@ -14,6 +14,7 @@
   --geo-grid: #313244;
   --geo-warning: #f9e2af;
   --geo-danger: #f38ba8;
+  --geo-route-optimal: #89b4fa;
   background: var(--geo-background);
   font-family: "Segoe UI", system-ui, sans-serif;
 }
@@ -112,6 +113,29 @@ tbody th { font-weight: 600; }
 .hospital-table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: .9rem; }
 .hospital-table th, .hospital-table td { padding: 6px 10px; border-bottom: 1px solid var(--geo-border); text-align: left; }
 .hospital-table thead { background: var(--geo-tint); }
+.hospital-table .hospital-optimal-row { background: var(--geo-tint); }
+.hospital-optimal-row td:first-child { border-inline-start: 3px solid var(--geo-route-optimal); }
+.hospital-optimal-label { display: block; margin-top: 2px; color: var(--geo-route-optimal); font-size: .76rem; }
+.optimal-hospital-pin {
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--geo-map);
+  border-radius: 50%;
+  background: var(--geo-route-optimal);
+  box-shadow: 0 0 0 2px var(--geo-route-optimal);
+}
+.optimal-hospital-pin::after {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background: var(--geo-map);
+  clip-path: polygon(33% 0, 67% 0, 67% 33%, 100% 33%, 100% 67%, 67% 67%, 67% 100%, 33% 100%, 33% 67%, 0 67%, 0 33%, 33% 33%);
+}
+.hospital-map .optimal-hospital-tooltip.leaflet-tooltip {
+  border-color: var(--geo-route-optimal);
+  color: var(--geo-route-optimal);
+  font-weight: 700;
+}
 .controls .ms-Checkbox { display: flex; margin: 4px 0; }
 .controls label { display: block; margin: 10px 0 4px; font-size: .9rem; }
 
