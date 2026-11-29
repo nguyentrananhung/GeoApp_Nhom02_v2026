@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GeoApp.Core.TV1/GeoApp.Core.TV1.csproj" />
+    <Project Path="src/GeoApp.Core.TV2/GeoApp.Core.TV2.csproj" />
+    <Project Path="src/GeoApp.Core/GeoApp.Core.csproj" />
+    <Project Path="src/GeoApp.IO/GeoApp.IO.csproj" />
+    <Project Path="src/GeoApp.UI/GeoApp.UI.csproj" />
+    <Project Path="src/GeoApp.Desktop/GeoApp.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GeoApp.Core.Tests/GeoApp.Core.Tests.csproj" />
+  </Folder>
+</Solution>

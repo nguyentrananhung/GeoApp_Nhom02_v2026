@@ -1,0 +1,21 @@
+# Build output
+bin/
+obj/
+out/
+
+# IDE
+.vs/
+.vscode/
+*.user
+
+# Test results
+TestResults/
+coverage/
+
+# Dữ liệu runtime sinh ra (không commit output tạm)
+data/outputs/
+data/points.csv
+
+# Node.js
+node_modules/
+dist/
