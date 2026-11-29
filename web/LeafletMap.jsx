@@ -2,6 +2,10 @@ import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
+export function defaultOnlineTiles() {
+  return window.location.protocol !== 'geoapp:' && navigator.onLine;
+}
+
 export function tooltipText(value) {
   const label = document.createElement('span');
   label.textContent = value;

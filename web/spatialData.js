@@ -125,11 +125,12 @@ export function exportSpatialAnalysis(points, result) {
     type: 'Feature', geometry: { type, coordinates }, properties,
   });
   const ring = coordinates => [[...coordinates, coordinates[0]]];
+  const hull = result?.hull ?? [];
   return {
     type: 'FeatureCollection',
     features: [
       ...points.map(point => feature('Point', point.lonLat, { label: point.label, category: point.category })),
-      ...(result?.hull?.length >= 3 ? [feature('Polygon', ring(result.hull), {
+      ...(hull.length >= 2 ? [feature(hull.length === 2 ? 'LineString' : 'Polygon', hull.length === 2 ? hull : ring(hull), {
         layer: 'convex-hull', areaSquareMeters: result.hullAreaSquareMeters, perimeterMeters: result.hullPerimeterMeters,
       })] : []),
       ...(result?.delaunayEdges ?? []).map(edge => feature('LineString', edge, { layer: 'delaunay' })),

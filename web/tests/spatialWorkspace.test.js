@@ -57,3 +57,19 @@ test('GeoJSON xuất điểm và ba lớp, đọc lại được dữ liệu đi
     points.map(({ label, lonLat }) => ({ label, lonLat })));
   assert.equal(imported.ignored, exported.features.length - points.length);
 });
+
+test('GeoJSON giữ đoạn bao lồi của tập điểm thẳng hàng', () => {
+  const points = [point('A', 105, 21.02), point('B', 105, 21.03), point('C', 105, 21.04)];
+  const result = runGeoAnalysis(points, area);
+  const hull = exportSpatialAnalysis(points, result).features.find(feature => feature.properties.layer === 'convex-hull');
+
+  assert.deepEqual(hull?.geometry, { type: 'LineString', coordinates: result.hull });
+});
+
+test('Mẫu khảo sát xác định một cạnh Delaunay dài nhất trong lưới', () => {
+  const survey = scenarios.find(scenario => scenario.id === 'survey');
+  const result = runGeoAnalysis(survey.points, survey.area);
+
+  assert.ok(result.delaunayEdges.includes(result.longestDelaunayEdge));
+  assert.ok(result.longestDelaunayEdgeMeters > 0);
+});

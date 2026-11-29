@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { Button, Checkbox, Select } from '@fluentui/react-components';
-import { LeafletMap, tooltipText } from './LeafletMap.jsx';
+import { LeafletMap, tooltipText, defaultOnlineTiles } from './LeafletMap.jsx';
 import { specialties, searchHospitals } from './hospitals.js';
 import { useCurrentLocation } from './currentLocation.js';
 
@@ -26,7 +26,7 @@ export default function HospitalFinder() {
   const [criterion, setCriterion] = useState('ShortestDistance');
   const [algorithm, setAlgorithm] = useState('A*');
   const [useOverpass, setUseOverpass] = useState(false);
-  const [onlineMap, setOnlineMap] = useState(() => navigator.onLine);
+  const [onlineMap, setOnlineMap] = useState(defaultOnlineTiles);
   const [tileError, setTileError] = useState(false);
   const [show, setShow] = useState({ hospitals: true, voronoi: true, roads: false, routes: true, altRoutes: true });
   const [summary, setSummary] = useState(null);

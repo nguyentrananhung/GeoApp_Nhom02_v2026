@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
-import { LeafletMap, tooltipText } from './LeafletMap.jsx';
+import { LeafletMap, tooltipText, defaultOnlineTiles } from './LeafletMap.jsx';
 import { useCurrentLocation } from './currentLocation.js';
 import { runGeoAnalysis } from './mapAnalysis.js';
 import { exportSpatialAnalysis, importSpatialPoints, pointLimit, scenarios } from './spatialData.js';
@@ -52,14 +52,17 @@ export default function MapAnalysis() {
     }
   });
   const [show, setShow] = useState(workspace.show);
+  const [cellSelection, setCellSelection] = useState(null);
   const [tab, setTab] = useState('analysis');
-  const [onlineMap, setOnlineMap] = useState(() => window.location.protocol !== 'geoapp:' && navigator.onLine);
+  const [onlineMap, setOnlineMap] = useState(defaultOnlineTiles);
   const [tileError, setTileError] = useState(false);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
 
   const groups = useMemo(() => [...new Set(points.map(p => p.category))], [points]);
   const activePoints = useMemo(() => group ? points.filter(p => p.category === group) : points, [points, group]);
+  const selectedCell = cellSelection && cellSelection.result === result && show.voronoi && scenario.layer === 'voronoi'
+    ? cellSelection.cell : null;
 
   useEffect(() => {
     try {
@@ -81,13 +84,22 @@ export default function MapAnalysis() {
       if (show.voronoi) {
         const fills = ['#13a595', '#76c2b6', '#447f93', '#a4cfa1', '#367d72', '#8bb1c2'];
         result.voronoiCells.forEach((cell, index) => {
-          L.polygon(cell.polygon.map(latLng), {
-            color: colors.voronoi, weight: 2, fillColor: fills[index % fills.length], fillOpacity: 0.26,
+          const selected = selectedCell === cell;
+          const polygon = L.polygon(cell.polygon.map(latLng), {
+            color: colors.voronoi, weight: selected ? 4 : 2,
+            fillColor: fills[index % fills.length], fillOpacity: selected ? 0.55 : 0.26,
           }).bindTooltip(tooltipText(`${cell.label} · ${fmtArea(cell.areaSquareMeters)}`), { sticky: true }).addTo(layer);
+          if (scenario.layer === 'voronoi' && mode === 'pan') {
+            polygon.on('click', () => setCellSelection({ result, cell }));
+          }
         });
       }
       if (show.delaunay) {
         L.polyline(result.delaunayEdges.map(edge => edge.map(latLng)), { color: colors.delaunay, weight: 2 }).addTo(layer);
+        if (scenario.layer === 'delaunay' && result.longestDelaunayEdge) {
+          L.polyline(result.longestDelaunayEdge.map(latLng), { color: '#77509a', weight: 5 })
+            .bindTooltip(tooltipText(`Cạnh dài nhất · ${fmtDistance(result.longestDelaunayEdgeMeters)}`)).addTo(layer);
+        }
       }
       if (show.hull && result.hull.length >= 2) {
         const line = result.hull.length === 2 ? L.polyline : L.polygon;
@@ -109,7 +121,7 @@ export default function MapAnalysis() {
         .bindTooltip(tooltipText(label)).addTo(layer);
     }
     return () => layer.remove();
-  }, [activePoints, area, corner, currentPosition, result, show]);
+  }, [activePoints, area, corner, currentPosition, mode, result, scenario.layer, selectedCell, show]);
 
   useEffect(() => {
     frame(workspace.points, workspace.area);
@@ -318,11 +330,17 @@ export default function MapAnalysis() {
             {result?.warning && <p className="spatial-note">{result.warning}</p>}
             {result?.uniqueCount === 1 && <p className="spatial-note">Một điểm duy nhất nhận toàn bộ vùng Voronoi đang xét.</p>}
             {result?.uniqueCount === 2 && <p className="spatial-note">Đường trung trực chia vùng theo điểm gần nhất.</p>}
-            {largestCell && scenario.layer === 'voronoi' && <p className="spatial-note">Ô lớn nhất thuộc <strong>{largestCell.label}</strong> · {fmtArea(largestCell.areaSquareMeters)}.</p>}
+            {largestCell && scenario.layer === 'voronoi' && <p className="spatial-note">{selectedCell
+              ? <>Ô đang chọn thuộc <strong>{selectedCell.label}</strong> · {fmtArea(selectedCell.areaSquareMeters)}.</>
+              : <>Ô lớn nhất thuộc <strong>{largestCell.label}</strong> · {fmtArea(largestCell.areaSquareMeters)}.
+                {show.voronoi && mode === 'pan' && ' Chọn một ô trên bản đồ để xem diện tích.'}</>}
+            </p>}
             {result?.longestDelaunayEdgeMeters > 0 && scenario.layer === 'delaunay' &&
-              <p className="spatial-note">Cạnh Delaunay dài nhất · {fmtDistance(result.longestDelaunayEdgeMeters)}.</p>}
-            {result?.hullPerimeterMeters > 0 && scenario.layer === 'hull' &&
-              <p className="spatial-note">Chu vi bao lồi · {fmtDistance(result.hullPerimeterMeters)}.</p>}
+              <p className="spatial-note">Cạnh Delaunay dài nhất (màu tím) · {fmtDistance(result.longestDelaunayEdgeMeters)}.</p>}
+            {result && scenario.layer === 'hull' && <p className="spatial-note">
+              {result.hull.length}/{result.uniqueCount} điểm là đỉnh bao lồi.
+              {result.hullPerimeterMeters > 0 && ` Chu vi ${fmtDistance(result.hullPerimeterMeters)}.`}
+            </p>}
           </> : <>
             <h2>Điểm dữ liệu</h2>
             <p className="dataset-source" title={source}>{source} · {activePoints.length}/{points.length} điểm đang xét</p>

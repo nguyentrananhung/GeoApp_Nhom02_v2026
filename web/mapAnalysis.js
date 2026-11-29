@@ -98,6 +98,7 @@ export function runGeoAnalysis(items, area, { hull = true, delaunay = true, voro
   if (delaunay) {
     result.delaunayEdges = [];
     result.delaunayTriangleCount = 0;
+    result.longestDelaunayEdge = null;
     result.longestDelaunayEdgeMeters = 0;
     if (hullVertices.length < 3) {
       warnings.push(sites.length < 3
@@ -116,8 +117,13 @@ export function runGeoAnalysis(items, area, { hull = true, delaunay = true, voro
           const key = pa < pb ? `${pa}|${pb}` : `${pb}|${pa}`;
           if (!edges.has(key)) {
             edges.add(key);
-            result.longestDelaunayEdgeMeters = Math.max(result.longestDelaunayEdgeMeters, distanceMeters(p, q));
-            result.delaunayEdges.push([converter.toGeographic(...p), converter.toGeographic(...q)]);
+            const edge = [converter.toGeographic(...p), converter.toGeographic(...q)];
+            result.delaunayEdges.push(edge);
+            const length = distanceMeters(p, q);
+            if (length > result.longestDelaunayEdgeMeters) {
+              result.longestDelaunayEdge = edge;
+              result.longestDelaunayEdgeMeters = length;
+            }
           }
         }
       }
