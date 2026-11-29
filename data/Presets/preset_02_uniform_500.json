@@ -1,0 +1,10 @@
+{
+  "experimentName": "preset_02_uniform_500",
+  "randomSeed": 20260409,
+  "pointCount": 500,
+  "distribution": "uniform",
+  "toleranceEps": 1e-9,
+  "maxIterations": 10000,
+  "dataPath": "data/points.csv",
+  "exportPath": "data/outputs/preset_02.csv"
+}

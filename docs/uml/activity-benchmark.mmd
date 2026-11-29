@@ -1,0 +1,17 @@
+```mermaid
+flowchart TD
+    A([Bắt đầu: nhấn Chạy Benchmark]) --> B{Lấy danh sách<br/>data/Presets/*.json}
+    B -->|không có thư mục| C[Báo lỗi trên status label] --> Z([Kết thúc])
+    B --> D[Vô hiệu hóa nút Benchmark<br/>chạy trên luồng nền Task.Run]
+    D --> E[foreach preset: ConfigLoader.Load<br/>+ PointGenerator.Load theo seed]
+    E --> F{points.Count >= 3?}
+    F -->|không| G[ném EmptyPointSetException] --> H[BEGININVOKE báo lỗi, bật lại nút] --> Z
+    F -->|có| I[foreach solver TV1: GrahamScan, MonotoneChain<br/>đo Stopwatch -> BenchmarkRecord]
+    I --> J[DelaunaySolver (TV1) -> đo thời gian]
+    J --> K[foreach solver TV2: VoronoiFromDelaunay,<br/>VoronoiHalfPlane trên DTO Delaunay]
+    K --> L{còn preset khác?}
+    L -->|có| E
+    L -->|không| M[BeginInvoke: gán _chart.Records,<br/>Invalidate biểu đồ cột, lưu _lastBenchmark]
+    M --> N[Kích hoạt lại nút Benchmark] --> Z
+    N --> O((Người dùng có thể<br/>Xuất CSV / JSON / PNG))
+```

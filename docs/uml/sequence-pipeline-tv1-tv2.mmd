@@ -1,0 +1,23 @@
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as GeoApp.UI Program / MainForm
+    participant Pipe as SolverPipeline (Core.Runner)
+    participant T1 as DelaunaySolver (TV1, ITriangulationSolver)
+    participant DTO as DelaunayTriangulation (DTO bất biến)
+    participant T2 as IVoronoiSolver (TV2)
+    participant VD as VoronoiDiagram (DTO)
+
+    UI->>Pipe: Run(points, config)
+    Pipe->>Pipe: kiểm tra points.Count >= 3 (EmptyPointSetException nếu không)
+    Pipe->>T1: Triangulate(points, config)
+    T1->>T1: Bowyer-Watson incremental (siêu tam giác -> chèn điểm -> xóa tam giác vi phạm)
+    T1-->>DTO: tạo DTO bất biến (Sites, Triangles)
+    T1-->>Pipe: trả DelaunayTriangulation
+    Note over Pipe,DTO: Biên giao tiếp TV1->TV2 là DTO + Interface,<br/>TV2 không phụ thuộc lớp cụ thể của TV1 (DIP/LSP)
+    Pipe->>T2: BuildVoronoi(delaunayDTO, config)
+    T2->>T2: VoronoiFromDelaunay: tâm đường tròn ngoại tiếp các tam giác chung đỉnh<br/>hoặc VoronoiHalfPlane: cắt nửa mặt phẳng trung trực
+    T2-->>VD: tạo VoronoiDiagram (Cells, Sites)
+    T2-->>Pipe: trả VoronoiDiagram
+    Pipe-->>UI: (Delaunay, Voronoi, TotalElapsedMs)
+```

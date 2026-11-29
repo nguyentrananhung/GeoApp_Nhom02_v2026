@@ -1,0 +1,10 @@
+{
+  "experimentName": "preset_05_grid_100",
+  "randomSeed": 20260409,
+  "pointCount": 100,
+  "distribution": "grid",
+  "toleranceEps": 1e-9,
+  "maxIterations": 10000,
+  "dataPath": "data/points.csv",
+  "exportPath": "data/outputs/preset_05.csv"
+}

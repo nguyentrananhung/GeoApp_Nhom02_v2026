@@ -1,0 +1,10 @@
+{
+  "experimentName": "preset_03_clustered_200",
+  "randomSeed": 777,
+  "pointCount": 200,
+  "distribution": "clustered",
+  "toleranceEps": 1e-9,
+  "maxIterations": 10000,
+  "dataPath": "data/points.csv",
+  "exportPath": "data/outputs/preset_03.csv"
+}

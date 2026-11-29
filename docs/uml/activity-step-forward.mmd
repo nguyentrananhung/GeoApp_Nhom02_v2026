@@ -1,0 +1,19 @@
+```mermaid
+flowchart TD
+    A([StepForward]) --> B{Points.Count >= 3<br/>và CurrentStep < 4?}
+    B -->|không| C[Dừng timer, State = Finished] --> R[Ra StateChanged]
+    B -->|có| D[CurrentStep++]
+    D --> E{CurrentStep là bước nào?}
+    E -->|1| F[ConvexHullCalculator.MonotoneChain<br/>-> Hull (TV1)]
+    E -->|2| G[DelaunaySolver.Triangulate (TV1)<br/>-> Delaunay DTO]
+    E -->|3| H[VoronoiFromDelaunaySolver (TV2)<br/>nhận DTO -> Voronoi1]
+    E -->|4| I[VoronoiHalfPlaneSolver (TV2)<br/>nhận DTO -> Voronoi2]
+    F --> J{CurrentStep >= TotalSteps?}
+    G --> J
+    H --> J
+    I --> J
+    J -->|có| K[Dừng timer, State = Finished]
+    J -->|không| L[Giữ nguyên State]
+    K --> R
+    L --> R
+```

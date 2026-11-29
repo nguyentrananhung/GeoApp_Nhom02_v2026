@@ -1,0 +1,34 @@
+```mermaid
+sequenceDiagram
+    autonumber
+    participant User as Người dùng
+    participant Form as MainForm (UI thread)
+    participant Sim as SimulationController
+    participant Timer as System.Timers.Timer (thread pool)
+    participant Core as Core (Hull/Delaunay/Voronoi)
+
+    User->>Form: nhấn Start
+    Form->>Sim: Start()
+    Sim->>Sim: State = Running, _timer.Start()
+    Sim-->>Form: StateChanged
+    Form->>Form: RefreshView() qua BeginInvoke (InvokeRequired an toàn)
+
+    loop mỗi IntervalMs (điều chỉnh bằng thanh Tốc độ)
+        Timer->>Sim: Elapsed -> StepForward()
+        Sim->>Sim: CurrentStep++ (1 Hull, 2 Delaunay, 3 Voronoi-A, 4 Voronoi-B)
+        Sim->>Core: tính bước tương ứng (ConvexHullCalculator / DelaunaySolver / IVoronoiSolver)
+        Core-->>Sim: kết quả DTO
+        Sim-->>Form: StateChanged
+        Form->>Form: BeginInvoke(RefreshView) -> _canvas.Invalidate()
+        alt CurrentStep >= TotalSteps
+            Sim->>Sim: _timer.Stop(), State = Finished
+        end
+    end
+
+    User->>Form: nhấn Pause
+    Form->>Sim: Pause() -> _timer.Stop(), State = Paused
+    User->>Form: nhấn Step (từng bước khi đang dừng)
+    Form->>Sim: Step() -> StepForward() một bước + StateChanged
+    User->>Form: nhấn Reset
+    Form->>Sim: Reset() -> xóa kết quả, CurrentStep = 0, State = Idle
+```

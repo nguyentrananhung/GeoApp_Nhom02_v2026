@@ -1,0 +1,254 @@
+```mermaid
+classDiagram
+    direction TB
+
+    %% ===== GeoApp.Core.Geometry (Value Objects bất biến) =====
+    class Point2D {
+        <<readonly record struct>>
+        +double X
+        +double Y
+        +DistanceTo(Point2D other) double
+        +operator +(Point2D, Vector2D) Point2D
+        +operator ==(Point2D, Point2D) bool
+    }
+    class Vector2D {
+        <<readonly record struct>>
+        +double X
+        +double Y
+        +double Cross(Vector2D o) double
+        +double Dot(Vector2D o) double
+        +double Length double
+    }
+    class Segment {
+        <<readonly record struct>>
+        +Point2D A
+        +Point2D B
+        +Intersects(Segment o, double eps) bool
+    }
+    class Line2D {
+        <<readonly record struct>>
+        +Point2D P
+        +Vector2D Dir
+        +PerpendicularBisector(Segment s) Line2D
+    }
+    class Ray2D {
+        <<readonly record struct>>
+        +Point2D Origin
+        +Vector2D Dir
+    }
+    class Circle {
+        <<readonly record struct>>
+        +Point2D Center
+        +double RadiusSquared
+        +Contains(Point2D p, double eps) bool
+    }
+    class Triangle {
+        <<readonly record struct>>
+        +Point2D A
+        +Point2D B
+        +Point2D C
+        +Circumcircle() Circle
+        +CircumcircleContains(Point2D p, double eps) bool
+        +HasVertexApprox(Point2D p, double eps) bool
+    }
+    class BoundingBox {
+        <<readonly record struct>>
+        +Point2D Min
+        +Point2D Max
+        +static FromPoints(IReadOnlyList~Point2D~) BoundingBox
+        +Expanded(double margin) BoundingBox
+    }
+    class ConvexHull {
+        +IReadOnlyList~Point2D~ Vertices
+        +double Area
+        +bool Contains(Point2D p, double eps) bool
+    }
+    class ConvexHullCalculator {
+        <<static>>
+        +static MonotoneChain(points, eps) ConvexHull
+    }
+    class Polygon {
+        +IReadOnlyList~Point2D~ Vertices
+        +static IntersectHalfPlane(vertices, line) IReadOnlyList~Point2D~
+    }
+    class VoronoiCell {
+        +Point2D Site
+        +IReadOnlyList~Point2D~ Vertices
+        +bool IsInfinite
+    }
+    Point2D --> Vector2D : dùng
+    Segment --> Point2D
+    Triangle --> Circle : circumcircle
+    ConvexHull --> Point2D
+    VoronoiCell --> Point2D
+
+    %% ===== GeoApp.Core.Interfaces (hợp đồng chung TV1/TV2) =====
+    class ISolver {
+        <<interface>>
+        +string Name
+        +Solve(points, config) SolverResult
+    }
+    class ITriangulationSolver {
+        <<interface>>
+        +string Name
+        +Triangulate(points, config) DelaunayTriangulation
+    }
+    class IVoronoiSolver {
+        <<interface>>
+        +string Name
+        +BuildVoronoi(DelaunayTriangulation, config) VoronoiDiagram
+    }
+    class IPointSetSource {
+        <<interface>>
+        +Load() IReadOnlyList~Point2D~
+    }
+
+    %% ===== GeoApp.Core.Models (DTO bất biến truyền liên phân hệ) =====
+    class ExperimentConfig {
+        +string ExperimentName
+        +int RandomSeed
+        +int PointCount
+        +string Distribution
+        +double ToleranceEps
+        +int MaxIterations
+    }
+    class SolverResult {
+        +string SolverName
+        +IReadOnlyList~object~ Geometry
+        +double ElapsedMs
+        +int Iterations
+    }
+    class DelaunayTriangulation {
+        +IReadOnlyList~Point2D~ Sites
+        +IReadOnlyList~Triangle~ Triangles
+        +IsValidDelaunay(eps) bool
+    }
+    class VoronoiDiagram {
+        +IReadOnlyList~VoronoiCell~ Cells
+        +int CellCount
+        +VerticesEquidistant(eps) bool
+    }
+    class BenchmarkRecord {
+        +string PresetName
+        +int PointCountN
+        +string SolverName
+        +string Member
+        +double ElapsedMs
+    }
+    DelaunayTriangulation --> Triangle
+    VoronoiDiagram --> VoronoiCell
+
+    %% ===== GeoApp.Core.Exceptions =====
+    class GeometryException {
+        <<abstract>>
+    }
+    class InvalidInputException
+    class EmptyPointSetException
+    class NonConvergenceException
+    GeometryException <|-- InvalidInputException
+    GeometryException <|-- EmptyPointSetException
+    GeometryException <|-- NonConvergenceException
+
+    %% ===== GeoApp.Core.Runner =====
+    class SolverPipeline {
+        +Run(points, config) (Delaunay, Voronoi, ms)
+    }
+    class BenchmarkRunner {
+        +Run(cases) List~BenchmarkRecord~
+    }
+    SolverPipeline --> ITriangulationSolver
+    SolverPipeline --> IVoronoiSolver
+    BenchmarkRunner --> ISolver
+    BenchmarkRunner --> ITriangulationSolver
+    BenchmarkRunner --> IVoronoiSolver
+    BenchmarkRunner ..> BenchmarkRecord : tạo
+
+    %% ===== GeoApp.Core.TV1 (Đức Anh) =====
+    class GrahamScanSolver {
+        +Name = "GrahamScan"
+        +Solve(points, config) SolverResult
+    }
+    class MonotoneChainSolver {
+        +Name = "MonotoneChain"
+        +Solve(points, config) SolverResult
+    }
+    class DelaunaySolver {
+        +Name = "DelaunayBowyerWatson"
+        +Triangulate(points, config) DelaunayTriangulation
+    }
+    ISolver <|.. GrahamScanSolver
+    ISolver <|.. MonotoneChainSolver
+    ISolver <|.. DelaunaySolver
+    ITriangulationSolver <|.. DelaunaySolver
+    DelaunaySolver ..> DelaunayTriangulation : xuất DTO cho TV2
+
+    %% ===== GeoApp.Core.TV2 (An Hưng) =====
+    class VoronoiFromDelaunaySolver {
+        +Name
+        +BuildVoronoi(DelaunayTriangulation, config) VoronoiDiagram
+    }
+    class VoronoiHalfPlaneSolver {
+        +Name
+        +BuildVoronoi(DelaunayTriangulation, config) VoronoiDiagram
+    }
+    class VoronoiSolver {
+        +Solve(points, config) SolverResult
+    }
+    IVoronoiSolver <|.. VoronoiFromDelaunaySolver
+    IVoronoiSolver <|.. VoronoiHalfPlaneSolver
+    ISolver <|.. VoronoiSolver
+    VoronoiFromDelaunaySolver ..> DelaunayTriangulation : nhận DTO từ TV1
+    VoronoiHalfPlaneSolver ..> DelaunayTriangulation : nhận DTO từ TV1
+    VoronoiFromDelaunaySolver ..> VoronoiDiagram
+    VoronoiHalfPlaneSolver ..> VoronoiDiagram
+
+    %% ===== GeoApp.IO =====
+    class ConfigLoader {
+        <<static>>
+        +static Load(path) ExperimentConfig
+    }
+    class PointGenerator {
+        +Load() IReadOnlyList~Point2D~
+    }
+    class PointSetCsvIO {
+        <<static>>
+        +static ReadAll(path) IReadOnlyList~Point2D~
+        +static WriteAll(path, points) void
+    }
+    IPointSetSource <|.. PointGenerator
+    PointGenerator --> ExperimentConfig
+    ConfigLoader ..> ExperimentConfig
+
+    %% ===== GeoApp.Desktop (Shell chung) =====
+    class MainForm {
+        -SimulationController _sim
+        -CanvasPanel _canvas
+        -BenchmarkChartPanel _chart
+        +RefreshView() void
+    }
+    class SimulationController {
+        +State
+        +Start() / Pause() / Step() / Reset()
+        +RunBenchmark(paths) List~BenchmarkRecord~
+        +event StateChanged
+    }
+    class CanvasPanel {
+        +Action~Graphics,Rectangle~ Render
+        +SavePng(path) void
+    }
+    class BenchmarkChartPanel {
+        +IReadOnlyList~BenchmarkRecord~ Records
+    }
+    class GeometryRenderer {
+        <<static>>
+        +DrawHull / DrawDelaunay / DrawVoronoi / DrawLegend
+    }
+    MainForm --> SimulationController
+    MainForm --> CanvasPanel
+    MainForm --> BenchmarkChartPanel
+    MainForm --> GeometryRenderer
+    SimulationController --> ITriangulationSolver
+    SimulationController --> IVoronoiSolver
+    SimulationController --> ISolver
+    SimulationController --> BenchmarkRunner
+```
