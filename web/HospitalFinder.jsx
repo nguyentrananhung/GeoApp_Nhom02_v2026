@@ -3,6 +3,7 @@ import L from 'leaflet';
 import { Button, Checkbox, Select } from '@fluentui/react-components';
 import { LeafletMap, tooltipText } from './LeafletMap.jsx';
 import { specialties, searchHospitals } from './hospitals.js';
+import { useCurrentLocation } from './currentLocation.js';
 
 const fmtM = m => (m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${m.toFixed(0)} m`);
 const fmtTime = s => {
@@ -14,6 +15,7 @@ const fmtTime = s => {
 export default function HospitalFinder() {
   const mapRef = useRef(null);
   const searchRef = useRef(null);
+  const { locating, locate, cancelLocation } = useCurrentLocation();
   const [hospitals, setHospitals] = useState([]);
   const [user, setUser] = useState([105.8342, 21.0278]);
   const [selected, setSelected] = useState(['emergency_general']);
@@ -141,18 +143,13 @@ export default function HospitalFinder() {
     }
   }
 
-  function locate() {
-    if (!navigator.geolocation) {
-      setStatus('Trình duyệt không hỗ trợ định vị.');
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      pos => {
-        setUser([pos.coords.longitude, pos.coords.latitude]);
-        invalidateSearch(`Đã xác định vị trí hiện tại: ${pos.coords.longitude.toFixed(5)}, ${pos.coords.latitude.toFixed(5)}. Bấm tìm để cập nhật kết quả.`);
-      },
-      () => setStatus('Không lấy được vị trí thiết bị. Bấm trên bản đồ để chọn vị trí xuất phát.'),
-      { timeout: 10_000 });
+  function locateUser() {
+    setStatus('Đang lấy vị trí hiện tại…');
+    void locate(({ longitude, latitude }) => {
+      setUser([longitude, latitude]);
+      mapRef.current?.setView([latitude, longitude], Math.max(mapRef.current.getZoom(), 14), { animate: false });
+      invalidateSearch('Đã dùng vị trí hiện tại làm điểm xuất phát. Bấm tìm để cập nhật kết quả.');
+    }, message => setStatus(`${message} Bạn cũng có thể bấm trên bản đồ để chọn điểm xuất phát.`));
   }
 
   function toggleSpecialty(id) {
@@ -169,7 +166,7 @@ export default function HospitalFinder() {
         <div className="heading">
           <div><h2>Bản đồ</h2><p>Vị trí: {user[0].toFixed(5)}, {user[1].toFixed(5)} · {hospitals.length} bệnh viện mẫu</p></div>
           <div className="actions">
-            <Button onClick={locate}>Vị trí hiện tại</Button>
+            <Button onClick={locateUser} disabled={locating}>{locating ? 'Đang định vị…' : 'Vị trí hiện tại'}</Button>
             <Button aria-pressed={onlineMap} onClick={() => { setOnlineMap(value => !value); setTileError(false); }}>
               {onlineMap ? 'Nền OSM' : 'Nền lưới'}
             </Button>
@@ -177,6 +174,7 @@ export default function HospitalFinder() {
         </div>
         <div className="spatial-map hospital-map">
           <LeafletMap mapRef={mapRef} center={[user[1], user[0]]} online={onlineMap} onTileError={() => setTileError(true)} onMapClick={(lon, lat) => {
+            cancelLocation();
             setUser([lon, lat]);
             invalidateSearch(`Đã cập nhật vị trí xuất phát: ${lon.toFixed(5)}, ${lat.toFixed(5)}. Bấm tìm để cập nhật kết quả.`);
           }} />

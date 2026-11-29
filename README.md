@@ -23,6 +23,8 @@ npm run dist:win
 
 Electron mở nền lưới mặc định để dùng ngoại tuyến. Bật nền OpenStreetMap trong thanh công cụ khi có kết nối Internet.
 
+Nút **Vị trí hiện tại** trên cả hai bản đồ lấy vị trí từ Dịch vụ vị trí của Windows. Trong Cài đặt Windows, mở **Quyền riêng tư và bảo mật → Vị trí** rồi bật quyền truy cập cho ứng dụng máy tính. Bản Web dùng quyền vị trí của trình duyệt. Trên bản đồ bệnh viện, vị trí vừa lấy trở thành điểm xuất phát cho lần tìm tuyến tiếp theo.
+
 ## 2. Chạy bản Web
 
 ```sh

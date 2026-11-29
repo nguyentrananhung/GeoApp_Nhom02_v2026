@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { LeafletMap, tooltipText } from './LeafletMap.jsx';
+import { useCurrentLocation } from './currentLocation.js';
 import { runGeoAnalysis } from './mapAnalysis.js';
 import { exportSpatialAnalysis, importSpatialPoints, pointLimit, scenarios } from './spatialData.js';
 
@@ -31,6 +32,8 @@ function initialWorkspace() {
 export default function MapAnalysis() {
   const mapRef = useRef(null);
   const fileRef = useRef(null);
+  const { locating, locate } = useCurrentLocation();
+  const [currentPosition, setCurrentPosition] = useState(null);
   const [workspace] = useState(initialWorkspace);
   const [scenario, setScenario] = useState(() => scenarios.find(item => item.id === workspace.scenarioId) ?? scenarios[0]);
   const [points, setPoints] = useState(workspace.points);
@@ -99,8 +102,14 @@ export default function MapAnalysis() {
       }
     }
     if (corner) L.circleMarker(latLng(corner), { color: colors.hull, radius: 5 }).addTo(layer);
+    if (currentPosition) {
+      const { latitude, longitude, accuracy } = currentPosition;
+      const label = accuracy === null ? 'Vị trí của bạn' : `Vị trí của bạn · Độ chính xác khoảng ${fmtDistance(accuracy)}`;
+      L.circleMarker([latitude, longitude], { radius: 8, color: '#fff', weight: 3, fillColor: '#1763a8', fillOpacity: 1 })
+        .bindTooltip(tooltipText(label)).addTo(layer);
+    }
     return () => layer.remove();
-  }, [activePoints, area, corner, result, show]);
+  }, [activePoints, area, corner, currentPosition, result, show]);
 
   useEffect(() => {
     frame(workspace.points, workspace.area);
@@ -109,6 +118,16 @@ export default function MapAnalysis() {
   function frame(dataset = activePoints, boundary = area) {
     const coordinates = [...dataset.map(p => latLng(p.lonLat)), ...(boundary ? areaBounds(boundary) : [])];
     if (coordinates.length) mapRef.current?.fitBounds(coordinates, { padding: [24, 24], maxZoom: 15, animate: false });
+  }
+
+  function locateUser() {
+    setStatus('Đang lấy vị trí hiện tại…');
+    void locate(position => {
+      setCurrentPosition(position);
+      const map = mapRef.current;
+      map?.setView([position.latitude, position.longitude], Math.max(map.getZoom(), 14), { animate: false });
+      setStatus('Đã đưa bản đồ đến vị trí hiện tại.');
+    }, setStatus);
   }
 
   function updateArea(next) {
@@ -249,6 +268,7 @@ export default function MapAnalysis() {
             }}>{name}</button>)}
           </div>
           <div className="map-tools">
+            <button onClick={locateUser} disabled={locating}>{locating ? 'Đang định vị…' : 'Vị trí hiện tại'}</button>
             <button onClick={() => frame()} disabled={!activePoints.length && !area}>Về vùng dữ liệu</button>
             <button aria-pressed={onlineMap} onClick={() => { setOnlineMap(value => !value); setTileError(false); }}>
               {onlineMap ? 'Nền OSM' : 'Nền lưới'}

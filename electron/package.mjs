@@ -7,13 +7,15 @@ import { packager } from '@electron/packager';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
 const cacheDirectory = process.env.GEOAPP_ELECTRON_ZIP_DIR;
+const outputDirectory = resolve(root, process.argv[2] ?? 'out');
 const temporaryRoot = resolve(tmpdir());
 const stage = await mkdtemp(join(temporaryRoot, 'geoapp-package-'));
 
 try {
   await cp(join(root, 'dist'), join(stage, 'dist'), { recursive: true });
-  await cp(join(root, manifest.main), join(stage, manifest.main));
-  await cp(join(root, 'electron', 'icon.ico'), join(stage, 'electron', 'icon.ico'));
+  for (const file of [manifest.main, 'electron/location.cjs', 'electron/preload.cjs', 'electron/icon.ico']) {
+    await cp(join(root, file), join(stage, file));
+  }
   await writeFile(join(stage, 'package.json'), JSON.stringify({
     name: manifest.name,
     productName: manifest.productName,
@@ -25,7 +27,7 @@ try {
 
   const paths = await packager({
     dir: stage,
-    out: join(root, 'out'),
+    out: outputDirectory,
     name: manifest.productName,
     icon: join(root, 'electron', 'icon.ico'),
     appVersion: manifest.version,

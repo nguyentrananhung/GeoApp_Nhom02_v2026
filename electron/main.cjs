@@ -1,6 +1,7 @@
-const { app, BrowserWindow, net, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, net, protocol, session, shell } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { getWindowsLocation } = require('./location.cjs');
 
 const origin = 'geoapp://local';
 const rendererRoot = path.resolve(__dirname, '..', 'dist');
@@ -53,7 +54,9 @@ function createWindow() {
     icon: path.join(__dirname, 'icon.ico'),
     backgroundColor: '#f4f6f2',
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+    webPreferences: {
+      contextIsolation: true, sandbox: true, nodeIntegration: false, preload: path.join(__dirname, 'preload.cjs'),
+    },
   });
   const agent = window.webContents.getUserAgent();
   if (!agent.includes('GeoApp/')) window.webContents.setUserAgent(`${agent} GeoApp/${app.getVersion()}`);
@@ -70,6 +73,13 @@ function createWindow() {
 
 app.whenReady().then(() => {
   protocol.handle('geoapp', serveRenderer);
+  let pendingLocation;
+  ipcMain.handle('location:current', event => {
+    const frame = event.senderFrame;
+    if (!frame || frame.parent || !isLocal(frame.url)) return { ok: false, reason: 'permission' };
+    pendingLocation ??= getWindowsLocation().finally(() => { pendingLocation = undefined; });
+    return pendingLocation;
+  });
   session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => {
     callback(permission === 'geolocation' && Boolean(contents?.getURL()) && isLocal(contents.getURL()));
   });
