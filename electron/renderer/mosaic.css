@@ -83,15 +83,20 @@
   font-size: .83rem;
 }
 
-.mosaic-budget input {
+.mosaic-budget input[type="range"] {
   flex: 1;
   min-width: 70px;
   accent-color: var(--geo-accent);
 }
 
-.mosaic-budget output {
-  min-width: 4ch;
-  text-align: right;
+.mosaic-budget-number {
+  width: 70px;
+  height: 34px;
+  padding-inline: 7px;
+  background: var(--geo-background);
+  border: 1px solid var(--geo-border);
+  border-radius: 6px;
+  text-align: center;
   color: var(--geo-accent);
   font-size: .87rem;
   font-weight: 650;

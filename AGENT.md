@@ -7,6 +7,7 @@ GeoApp là dự án học thuật của Nhóm 02 về bao lồi, Delaunay và Vo
 - `electron/renderer/geometry.js` và `electron/renderer/trace.js` xử lý hình học và mô phỏng. `electron/renderer/benchmark.worker.js` chạy benchmark.
 - Trong `electron/renderer/`, `MapAnalysis.jsx`, `mapAnalysis.js` và `spatialData.js` phụ trách demo bản đồ và nhập xuất CSV/GeoJSON. `HospitalFinder.jsx`, `hospitals.js` và `routing.js` phụ trách demo bệnh viện và định tuyến.
 - `MosaicStudio.jsx` phụ trách màn hình Tranh Delaunay. `mosaic.js` tìm cạnh, góc và dựng tranh trong `mosaic.worker.js` để giữ giao diện phản hồi khi xử lý ảnh.
+- `PageFlattenStudio.jsx` dùng `pageFlatten.worker.js` để dò dòng và nắn ảnh trang sách. `pageFlatten.js` dựng lưới từ các mốc dòng. Cả hai demo Delaunay dùng thanh so sánh trong `ImageWipe.jsx`.
 - `StationPlanner.jsx` và `stationCoverage.js` phụ trách đề xuất vị trí trạm bằng Voronoi trong một ranh giới. `PackingStudio.jsx` và `packing.js` phụ trách tách nền, bao lồi và khung xoay. Hai demo ảnh dùng chung `localImage.js` để đọc ảnh cục bộ.
 - `electron/main.cjs` mở cửa sổ và phục vụ bản build do Vite tạo. `electron/package.mjs` đóng gói bản Windows portable.
 - Kiểm thử JavaScript nằm trong `electron/renderer/tests/`.

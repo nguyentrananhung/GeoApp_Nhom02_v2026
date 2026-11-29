@@ -61,9 +61,15 @@ Mở **Tranh Delaunay** (`#/mosaic`). Dùng ảnh mẫu, bấm **Nhập ảnh** 
 
 Dùng các nút **Ảnh gốc**, **Cạnh**, **Điểm góc**, **Lưới** và **Tranh** để xem từng bước. Canny tự phát hiện cạnh và Shi–Tomasi tìm điểm góc. Chế độ **Theo chi tiết** ưu tiên các mốc trên cạnh và góc, còn **Rải đều** phủ mốc khắp khung ảnh. Mỗi tam giác lấy màu trung bình từ các pixel bên trong.
 
-Điều chỉnh từ 100 đến 5.000 điểm để xem hai cách lấy mẫu ở cùng số lượng mốc. RMSE RGB càng thấp thì màu của bản dựng càng gần ảnh gốc theo từng pixel. Trong lớp **Tranh**, bấm **Xuất PNG** ở bản muốn lưu.
+Kéo thanh **Số điểm** hoặc nhập số nguyên từ 100 đến 5.000 vào ô bên cạnh. Nhấn Enter để áp dụng và so sánh hai cách lấy mẫu ở cùng số lượng mốc. RMSE RGB càng thấp thì màu của bản dựng càng gần ảnh gốc theo từng pixel. Trong lớp **Tranh**, bấm **Xuất PNG** ở bản muốn lưu.
 
 Mở **So sánh kéo** và kéo vạch ngay trên ảnh để đối chiếu ảnh gốc bên trái với bản tranh **Theo chi tiết** bên phải. Có thể chọn vạch bằng phím Tab rồi dùng các phím mũi tên, Home và End.
+
+### Làm phẳng trang sách
+
+Mở **Làm phẳng trang sách** (`#/flatten`) rồi dùng **Dùng trang mẫu** hoặc nhập ảnh một trang đã cắt sát mép. GeoApp tự dò dòng chữ theo các dải dọc, dựng lưới Delaunay và nắn ảnh về các dòng ngang. Chọn **So sánh kéo** để đối chiếu với ảnh gốc. Trong **Lưới và mốc**, kéo mốc lên hoặc xuống để sửa đường dò, hoặc bấm **Khôi phục mốc tự động**.
+
+Dùng **Xuất PNG** để lưu trang. Bản thử phù hợp nhất với một trang chữ in rõ nét, bố cục một cột. Ảnh được xử lý cục bộ ở kích thước cạnh dài tối đa 768 px.
 
 ## Mô phỏng và benchmark
 

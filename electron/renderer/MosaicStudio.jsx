@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { mocha } from './theme.js';
 import { createMosaicSample } from './mosaicSample.js';
 import { readLocalImage } from './localImage.js';
+import ImageWipe from './ImageWipe.jsx';
 import './mosaic.css';
 
 const views = [
@@ -13,6 +14,8 @@ const views = [
   ['wipe', 'So sánh kéo'],
 ];
 const formattedNumber = new Intl.NumberFormat('vi', { maximumFractionDigits: 2 });
+const minPoints = 100;
+const maxPoints = 5000;
 
 function paint(canvas, image, view, result, variant) {
   canvas.width = image.width;
@@ -77,9 +80,10 @@ function paint(canvas, image, view, result, variant) {
 
 function MosaicPreview({ title, image, view, result, variant, onExport }) {
   const canvas = useRef(null);
+  const features = view === 'edges' || view === 'corners' ? result : null;
   useEffect(() => {
-    paint(canvas.current, image, view, result, variant);
-  }, [image, view, result, variant]);
+    paint(canvas.current, image, view, features, variant);
+  }, [image, view, features, variant]);
 
   return <figure className="panel mosaic-preview">
     <figcaption className="mosaic-preview-heading">
@@ -97,8 +101,6 @@ function MosaicPreview({ title, image, view, result, variant, onExport }) {
 function MosaicWipe({ image, result }) {
   const sourceCanvas = useRef(null);
   const mosaicCanvas = useRef(null);
-  const [split, setSplit] = useState(50);
-  const ratio = image.width / image.height;
   const variant = result.adaptive;
 
   useEffect(() => {
@@ -106,8 +108,8 @@ function MosaicWipe({ image, result }) {
   }, [image]);
 
   useEffect(() => {
-    paint(mosaicCanvas.current, image, 'mosaic', result, variant);
-  }, [image, result, variant]);
+    paint(mosaicCanvas.current, image, 'mosaic', null, variant);
+  }, [image, variant]);
 
   return <figure className="panel mosaic-preview">
     <figcaption className="mosaic-preview-heading">
@@ -117,18 +119,40 @@ function MosaicWipe({ image, result }) {
       </div>
       <p>{variant.points.length} điểm</p>
     </figcaption>
-    <div className="mosaic-art mosaic-wipe-art">
-      <div className="mosaic-wipe" style={{ '--mosaic-ratio': ratio, '--mosaic-split': split + '%' }}>
-        <canvas ref={mosaicCanvas} role="img" aria-label="Tranh theo chi tiết" />
-        <canvas ref={sourceCanvas} className="mosaic-wipe-source" role="img" aria-label="Ảnh gốc" />
-        <div className="mosaic-wipe-line" aria-hidden="true" />
-        <div className="mosaic-wipe-handle" aria-hidden="true">‹ ›</div>
-        <input type="range" className="mosaic-wipe-range" min="0" max="100" value={split}
-          aria-label="Vị trí vạch so sánh" aria-valuetext={split + '% ảnh gốc, ' + (100 - split) + '% tranh'}
-          onChange={event => setSplit(Number(event.target.value))} />
-      </div>
-    </div>
+    <ImageWipe width={image.width} height={image.height} beforeRef={sourceCanvas}
+      afterRef={mosaicCanvas} afterLabel="Tranh theo chi tiết" />
   </figure>;
+}
+
+function MosaicBudget({ budget, onChange }) {
+  const [draft, setDraft] = useState(null);
+
+  function commit(value) {
+    setDraft(null);
+    const points = Number(value);
+    if (value !== '' && Number.isInteger(points)) {
+      onChange(Math.min(maxPoints, Math.max(minPoints, points)));
+    }
+  }
+
+  return <div className="mosaic-budget">
+    <label htmlFor="mosaic-points">Số điểm</label>
+    <input id="mosaic-points" type="range" min={minPoints} max={maxPoints} value={budget}
+      onChange={event => {
+        setDraft(null);
+        onChange(Number(event.target.value));
+      }} />
+    <input className="mosaic-budget-number" type="number" min={minPoints} max={maxPoints} inputMode="numeric"
+      aria-label="Nhập số điểm" value={draft ?? budget} onChange={event => setDraft(event.target.value)}
+      onBlur={event => commit(event.target.value)}
+      onKeyDown={event => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          event.currentTarget.blur();
+        }
+        if (event.key === 'Escape') setDraft(null);
+      }} />
+  </div>;
 }
 
 export default function MosaicStudio({ onDownload }) {
@@ -140,30 +164,38 @@ export default function MosaicStudio({ onDownload }) {
   const [notice, setNotice] = useState('');
   const input = useRef(null);
   const fileRequest = useRef(0);
+  const workerRef = useRef(null);
 
   useEffect(() => () => { fileRequest.current++; }, []);
+  useEffect(() => () => {
+    workerRef.current?.terminate();
+    workerRef.current = null;
+  }, [source]);
   useEffect(() => {
     let worker;
+    function fail() {
+      worker?.terminate();
+      if (workerRef.current === worker) workerRef.current = null;
+      setJob({ source, budget, message: 'Không khởi động được bộ xử lý ảnh. Hãy thử lại với ảnh mẫu.' });
+    }
+
     const timer = setTimeout(() => {
       try {
-        worker = new Worker(new URL('./mosaic.worker.js', import.meta.url), { type: 'module' });
+        const firstRequest = !workerRef.current;
+        worker = workerRef.current ?? new Worker(new URL('./mosaic.worker.js', import.meta.url), { type: 'module' });
+        workerRef.current = worker;
         worker.onmessage = ({ data }) => {
-          setJob({ ...data, source, budget });
-          worker.terminate();
+          if (data.budget === budget) setJob({ ...data, source });
         };
-        worker.onerror = () => {
-          setJob({ source, budget, message: 'Không khởi động được bộ xử lý ảnh. Hãy thử lại với ảnh mẫu.' });
-          worker.terminate();
-        };
-        worker.postMessage({ image: source.image, budget });
+        worker.onerror = fail;
+        worker.postMessage(firstRequest ? { image: source.image, budget } : { budget });
       } catch {
-        worker?.terminate();
-        setJob({ source, budget, message: 'Không khởi động được bộ xử lý ảnh. Hãy thử lại với ảnh mẫu.' });
+        fail();
       }
     }, 130);
     return () => {
       clearTimeout(timer);
-      worker?.terminate();
+      if (worker) worker.onmessage = null;
     };
   }, [source, budget]);
 
@@ -234,15 +266,10 @@ export default function MosaicStudio({ onDownload }) {
         {views.map(([id, label]) => <button className="geo-button" key={id} aria-pressed={view === id}
           disabled={id !== 'source' && !result && !pending} onClick={() => setView(id)}>{label}</button>)}
       </div>
-      <div className="mosaic-budget">
-        <label htmlFor="mosaic-points">Số điểm</label>
-        <input id="mosaic-points" type="range" min="100" max="5000" step="10" value={budget}
-          onChange={event => {
-            setBudget(Number(event.target.value));
-            setNotice('');
-          }} />
-        <output htmlFor="mosaic-points">{budget}</output>
-      </div>
+      <MosaicBudget budget={budget} onChange={points => {
+        setBudget(points);
+        setNotice('');
+      }} />
     </div>
 
     <div className={`mosaic-workbench${comparison ? ' mosaic-compare' : ''}`}

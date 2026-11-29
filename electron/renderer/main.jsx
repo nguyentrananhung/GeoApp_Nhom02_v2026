@@ -14,7 +14,8 @@ const HospitalFinder = lazy(() => import('./HospitalFinder.jsx'));
 const MosaicStudio = lazy(() => import('./MosaicStudio.jsx'));
 const StationPlanner = lazy(() => import('./StationPlanner.jsx'));
 const PackingStudio = lazy(() => import('./PackingStudio.jsx'));
-const routes = new Set(['map', 'hospitals', 'simulation', 'mosaic', 'stations', 'packing']);
+const PageFlattenStudio = lazy(() => import('./PageFlattenStudio.jsx'));
+const routes = new Set(['map', 'hospitals', 'simulation', 'mosaic', 'stations', 'packing', 'flatten']);
 
 function readRoute() {
   const route = window.location.hash.slice(2);
@@ -191,6 +192,7 @@ function App() {
           <a href="#/mosaic" aria-current={route === 'mosaic' ? 'page' : undefined}>Tranh Delaunay</a>
           <a href="#/stations" aria-current={route === 'stations' ? 'page' : undefined}>Tìm vị trí đặt trạm</a>
           <a href="#/packing" aria-current={route === 'packing' ? 'page' : undefined}>Khung đóng gói</a>
+          <a href="#/flatten" aria-current={route === 'flatten' ? 'page' : undefined}>Làm phẳng trang sách</a>
         </nav>
       </div>
     </header>
@@ -201,6 +203,7 @@ function App() {
       {route === 'mosaic' && <Suspense fallback={<p role="status">Đang tải trình dựng tranh…</p>}><MosaicStudio onDownload={download} /></Suspense>}
       {route === 'stations' && <Suspense fallback={<p role="status">Đang tải bản đồ…</p>}><StationPlanner /></Suspense>}
       {route === 'packing' && <Suspense fallback={<p role="status">Đang tải trình đo ảnh…</p>}><PackingStudio /></Suspense>}
+      {route === 'flatten' && <Suspense fallback={<p role="status">Đang tải trình nắn ảnh…</p>}><PageFlattenStudio onDownload={download} /></Suspense>}
       {route === 'simulation' && <>
       <section id="simulation" aria-labelledby="main-title">
         <div className="intro">

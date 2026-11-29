@@ -200,12 +200,7 @@ function adaptivePoints(width, height, total, features) {
   const corners = points.slice(4);
   const edgeStart = points.length;
   const edgeLimit = edgeStart + Math.round(free * 0.5);
-  const candidates = [];
-  for (let i = 0; i < features.edges.length; i++) {
-    if (features.edges[i]) candidates.push(i);
-  }
-  candidates.sort((a, b) => features.strength[b] - features.strength[a]);
-  for (const index of candidates) {
+  for (const index of features.edgeCandidates) {
     if (points.length >= edgeLimit) break;
     addPixel(index);
   }
@@ -278,22 +273,35 @@ function reconstruct(image, points) {
   return { points, triangles, colors, coveredPixels, rmse: Math.sqrt(Math.max(0, error) / (3 * coveredPixels)) };
 }
 
-export function analyzeMosaic(image, total) {
+export function prepareMosaic(image) {
   const { width, height, data } = image;
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 2 || height < 2 ||
-      data?.length !== width * height * 4 || !Number.isInteger(total) || total < 4) {
+      data?.length !== width * height * 4) {
     throw new Error('Ảnh hoặc số điểm không hợp lệ.');
   }
 
-  const features = detectImageFeatures(image);
-  const adaptive = adaptivePoints(width, height, total, features);
-  const uniform = framePoints(width, height);
-  fillUniform(uniform, width, height, total);
-  return {
-    edges: features.edges,
-    corners: adaptive.corners,
-    edgePointCount: adaptive.edgePointCount,
-    adaptive: reconstruct(image, adaptive.points),
-    uniform: reconstruct(image, uniform),
+  const { edges, strength, corners } = detectImageFeatures(image);
+  const edgeCandidates = [];
+  for (let i = 0; i < edges.length; i++) {
+    if (edges[i]) edgeCandidates.push(i);
+  }
+  edgeCandidates.sort((a, b) => strength[b] - strength[a]);
+
+  return total => {
+    if (!Number.isInteger(total) || total < 4) throw new Error('Ảnh hoặc số điểm không hợp lệ.');
+    const adaptive = adaptivePoints(width, height, total, { corners, edgeCandidates });
+    const uniform = framePoints(width, height);
+    fillUniform(uniform, width, height, total);
+    return {
+      edges,
+      corners: adaptive.corners,
+      edgePointCount: adaptive.edgePointCount,
+      adaptive: reconstruct(image, adaptive.points),
+      uniform: reconstruct(image, uniform),
+    };
   };
+}
+
+export function analyzeMosaic(image, total) {
+  return prepareMosaic(image)(total);
 }

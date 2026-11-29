@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { analyzeMosaic, detectImageFeatures } from '../mosaic.js';
+import { analyzeMosaic, detectImageFeatures, prepareMosaic } from '../mosaic.js';
 
 function image(width, height, pixel) {
   const data = new Uint8ClampedArray(width * height * 4);
@@ -60,4 +60,14 @@ test('Lưới 5.000 điểm phủ kín ảnh ở cả hai cách lấy mẫu', ()
     assert.equal(variant.coveredPixels, source.width * source.height);
     assert.ok(Number.isFinite(variant.rmse));
   }
+});
+
+test('Phân tích lại cùng ảnh với số điểm khác cho kết quả giống dựng mới', () => {
+  const source = image(48, 36, (x, y) => x > 11 && y > 9 ? [40, 100, 180] : [235, 215, 195]);
+  const render = prepareMosaic(source);
+  const first = render(107);
+  const second = render(253);
+  assert.deepEqual(first, analyzeMosaic(source, 107));
+  assert.deepEqual(second, analyzeMosaic(source, 253));
+  assert.strictEqual(first.edges, second.edges);
 });
