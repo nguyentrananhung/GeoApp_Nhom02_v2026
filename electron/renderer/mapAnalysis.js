@@ -162,6 +162,9 @@ export function runGeoAnalysis(items, area, { hull = true, delaunay = true, voro
     });
     result.voronoiCells = cells;
     result.totalVoronoiAreaSquareMeters = totalArea;
+    if (area && cells.length < sites.length) {
+      warnings.push(`${sites.length - cells.length} ô Voronoi nằm ngoài vùng phân tích. Bỏ giới hạn vùng để hiển thị tất cả.`);
+    }
   }
 
   result.warning = warnings.join(' ') || null;

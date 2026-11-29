@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const hospitals = JSON.parse(readFileSync(join(here, '../../public/data/vietnam_hospitals.json'), 'utf8'));
+const hospitals = JSON.parse(readFileSync(join(here, '../../../data/hospitals/vietnam_hospitals.json'), 'utf8'));
 const emptyQuery = { requiredSpecialtyIds: [], preferredSpecialtyIds: [], requiredServiceNames: [], filterMode: 'And' };
 
 test('UTM: múi chiếu và vòng lặp thuận-nghịch', () => {
@@ -119,7 +119,50 @@ test('Smart Hospital Finder (ngoại tuyến) trả về top 3 có tuyến đư�
   assert.ok(summary.optimalByRoad);
   assert.ok(summary.optimalByRoad.roadMeters > 0);
   assert.ok(summary.optimalByRoad.route.length >= 2);
+  assert.equal(summary.usesFallbackGrid, true);
   assert.match(summary.crsCode, /^EPSG:326\d\d$/);
+});
+
+test('Dùng đường Hà Nội đi kèm và tách đoạn nối ngoài mạng OSM', async () => {
+  const user = [105.8342, 21.0278];
+  const localRoads = JSON.parse(readFileSync(join(here, '../../../data/roads/hanoi_roads.json'), 'utf8'));
+  const summary = await searchHospitals({
+    userLon: user[0], userLat: user[1], hospitals, query: emptyQuery,
+    loadLocalRoads: async () => localRoads,
+  });
+
+  assert.equal(summary.roadDataSource, 'OpenStreetMap Hà Nội (dữ liệu đi kèm)');
+  assert.equal(summary.usesFallbackGrid, false);
+  const { route, accessLinks, match } = summary.optimalByRoad;
+  const roadNodes = new Set(localRoads.elements.filter(element => element.type === 'node')
+    .map(({ lon, lat }) => `${lon},${lat}`));
+  assert.ok(route.length > 1 && route.every(point => roadNodes.has(point.join(','))));
+  assert.deepEqual(accessLinks, [[user, route[0]], [route.at(-1), [match.hospital.longitude, match.hospital.latitude]]]);
+});
+
+test('Ngoài vùng đường Hà Nội, tìm kiếm báo rõ tuyến dùng lưới mô phỏng', async () => {
+  let localLoadCount = 0;
+  const summary = await searchHospitals({
+    userLon: 105.75, userLat: 21.0278, hospitals, query: emptyQuery,
+    loadLocalRoads: async () => { localLoadCount++; },
+  });
+
+  assert.equal(localLoadCount, 0);
+  assert.equal(summary.usesFallbackGrid, true);
+  assert.match(summary.notice, /lưới mô phỏng/);
+});
+
+test('Overpass lỗi thì dùng mạng đường Hà Nội đi kèm nếu có vùng phủ', async () => {
+  const localRoads = JSON.parse(readFileSync(join(here, '../../../data/roads/hanoi_roads.json'), 'utf8'));
+  const summary = await searchHospitals({
+    userLon: 105.8342, userLat: 21.0278, hospitals, query: emptyQuery, useOverpass: true,
+    fetchImpl: async () => ({ ok: false, status: 503 }),
+    loadLocalRoads: async () => localRoads,
+  });
+
+  assert.equal(summary.roadDataSource, 'OpenStreetMap Hà Nội (dữ liệu đi kèm)');
+  assert.ok(summary.optimalByRoad);
+  assert.match(summary.notice, /Không tải được mạng đường từ Overpass/);
 });
 
 test('Smart Hospital Finder trả về các danh sách rỗng khi bộ lọc loại hết bệnh viện', async () => {

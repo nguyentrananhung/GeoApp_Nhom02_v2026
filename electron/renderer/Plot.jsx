@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { algorithms, plotBounds } from './geometry.js';
+import { mocha } from './theme.js';
 
 const width = 900;
 const height = 550;
@@ -8,10 +9,10 @@ const originX = 218;
 const originY = 499;
 const screenX = x => originX + x * scale;
 const screenY = y => originY - y * scale;
-const colors = ['#ffbd72', '#91aaff', '#6fe6cb', '#f6a4ff'];
+const colors = [mocha.peach, mocha.blue, mocha.teal, mocha.mauve];
 const traceColors = {
-  main: '#6fe6cb', guide: '#ffbd72', active: '#ffdc90',
-  removed: '#ff889e', muted: '#58739e',
+  main: mocha.teal, guide: mocha.peach, active: mocha.yellow,
+  removed: mocha.red, muted: mocha.surface2,
 };
 
 function polygon(path, points, close = true) {
@@ -22,19 +23,19 @@ function polygon(path, points, close = true) {
 }
 
 function drawGrid(ctx) {
-  ctx.fillStyle = '#101d34';
+  ctx.fillStyle = mocha.crust;
   ctx.fillRect(0, 0, width, height);
   const [left, bottom, right, top] = plotBounds;
   ctx.font = '12px system-ui';
   ctx.lineWidth = 1;
   const line = (x1, y1, x2, y2, axis) => {
-    ctx.strokeStyle = axis ? '#526683' : '#263958';
+    ctx.strokeStyle = axis ? mocha.surface2 : mocha.surface0;
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
     ctx.stroke();
   };
-  ctx.fillStyle = '#b2c3df';
+  ctx.fillStyle = mocha.subtext;
   ctx.textAlign = 'center';
   for (let x = -20; x <= 120; x += 20) {
     line(screenX(x), screenY(top), screenX(x), screenY(bottom), x === 0);
@@ -45,7 +46,7 @@ function drawGrid(ctx) {
     line(screenX(left), screenY(y), screenX(right), screenY(y), y === 0);
     ctx.fillText(y, screenX(left) - 8, screenY(y) + 4);
   }
-  ctx.strokeStyle = '#526683';
+  ctx.strokeStyle = mocha.surface2;
   ctx.strokeRect(screenX(left), screenY(top), (right - left) * scale, (top - bottom) * scale);
   ctx.fillText('x', 873, 538);
   ctx.fillText('y', 43, 15);
@@ -58,7 +59,7 @@ function drawTrace(ctx, trace, tracePaths, opacity) {
     ctx.globalAlpha = kind === 'guide' || kind === 'removed' ? opacity : 1;
     ctx.setLineDash(kind === 'guide' || kind === 'removed' ? [1.3, .75] : []);
     if (fill) {
-      ctx.fillStyle = '#6fe6cb2d';
+      ctx.fillStyle = `${mocha.teal}2d`;
       ctx.fill(path);
     }
     ctx.stroke(path);
@@ -143,7 +144,7 @@ export function Plot({ points, result, stage = 0, layer = 'all', canvasRef, trac
         ctx.stroke(paths[index]);
       }
       ctx.globalAlpha = 1;
-      ctx.fillStyle = '#f4f8ff';
+      ctx.fillStyle = mocha.text;
       ctx.fill(paths[4]);
       if (trace) drawTrace(ctx, trace, tracePaths, opacity);
       ctx.restore();

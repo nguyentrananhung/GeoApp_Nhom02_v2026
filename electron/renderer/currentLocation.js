@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 const windowsPermission = 'Bật Dịch vụ vị trí và cho phép ứng dụng máy tính truy cập vị trí trong Cài đặt Windows.';
 
-export async function requestCurrentLocation({ native, browser } = {}) {
+export async function requestCurrentLocation({ native, browser, browserEnabled = true } = {}) {
   try {
     if (native) {
       const result = await native.current();
@@ -14,13 +14,14 @@ export async function requestCurrentLocation({ native, browser } = {}) {
       return validatePosition(result);
     }
 
-    if (!browser) return { message: 'Trình duyệt không hỗ trợ định vị trên trang này.' };
+    if (!browserEnabled) return { message: 'Định vị tự động trên Linux cần cấu hình GOOGLE_API_KEY.' };
+    if (!browser) return { message: 'Thiết bị chưa có nguồn định vị khả dụng.' };
     const { coords } = await new Promise((resolve, reject) => {
       browser.getCurrentPosition(resolve, reject, { timeout: 12_000, maximumAge: 0 });
     });
     return validatePosition(coords);
   } catch (error) {
-    if (error?.code === 1) return { message: 'Cho phép trang truy cập vị trí trong cài đặt trình duyệt rồi thử lại.' };
+    if (error?.code === 1) return { message: 'Ứng dụng chưa được cấp quyền truy cập vị trí.' };
     if (error?.code === 3) return { message: 'Thiết bị phản hồi quá lâu. Hãy thử định vị lại.' };
     return { message: 'Chưa xác định được vị trí. Hãy thử lại hoặc chọn vị trí trên bản đồ.' };
   }
@@ -50,7 +51,9 @@ export function useCurrentLocation() {
     const request = {};
     activeRequest.current = request;
     setLocating(true);
-    const result = await requestCurrentLocation({ native: window.geoappLocation, browser: navigator.geolocation });
+    const result = await requestCurrentLocation({
+      native: window.geoappLocation, browser: navigator.geolocation, browserEnabled: window.geoappBrowserLocationEnabled,
+    });
     if (activeRequest.current !== request) return;
     cancelLocation();
     if (result.position) onPosition(result.position);

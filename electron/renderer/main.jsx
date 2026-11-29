@@ -1,10 +1,11 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  Badge, Button, FluentProvider, ProgressBar, Select, Slider, Tab, TabList, webLightTheme,
+  Badge, Button, FluentProvider, ProgressBar, Select, Slider, Tab, TabList,
 } from '@fluentui/react-components';
 import { algorithms, generatePoints, presets, solve } from './geometry.js';
 import { Plot } from './Plot.jsx';
+import { mochaTheme } from './theme.js';
 import './style.css';
 
 const Walkthrough = lazy(() => import('./Walkthrough.jsx'));
@@ -154,7 +155,7 @@ function App() {
     });
   }
 
-  return <FluentProvider theme={webLightTheme}>
+  return <FluentProvider theme={mochaTheme}>
     <header className="topbar">
       <div className="shell topbar-inner">
         <a href="#/map" className="brand"><span aria-hidden="true">△</span>GeoApp</a>

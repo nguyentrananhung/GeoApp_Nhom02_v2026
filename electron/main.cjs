@@ -4,6 +4,7 @@ const { pathToFileURL } = require('node:url');
 const { getWindowsLocation } = require('./location.cjs');
 
 const origin = 'geoapp://local';
+const browserLocationEnabled = process.platform !== 'linux' || Boolean(process.env.GOOGLE_API_KEY?.trim());
 const rendererRoot = path.resolve(__dirname, '..', 'dist');
 const contentPolicy = [
   "default-src 'self'",
@@ -52,10 +53,11 @@ function createWindow() {
     minWidth: 760,
     minHeight: 600,
     icon: path.join(__dirname, 'icon.ico'),
-    backgroundColor: '#f4f6f2',
+    backgroundColor: '#181825',
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true, sandbox: true, nodeIntegration: false, preload: path.join(__dirname, 'preload.cjs'),
+      additionalArguments: browserLocationEnabled ? ['--geoapp-browser-location-enabled'] : [],
     },
   });
   const agent = window.webContents.getUserAgent();
@@ -81,7 +83,7 @@ app.whenReady().then(() => {
     return pendingLocation;
   });
   session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => {
-    callback(permission === 'geolocation' && Boolean(contents?.getURL()) && isLocal(contents.getURL()));
+    callback(browserLocationEnabled && permission === 'geolocation' && Boolean(contents?.getURL()) && isLocal(contents.getURL()));
   });
   session.defaultSession.on('will-download', (_event, item) => {
     if (item.getFilename().endsWith('.geojson')) {

@@ -74,7 +74,7 @@ function connect(graph, aId, bId, roadType, speedMps) {
 
 // Lưới đường dự phòng ngoại tuyến (giống BuildOfflineFallbackGrid).
 export function buildFallbackGrid(area, anchors, converter, gridDivisions = 30) {
-  const graph = new RoadGraph(converter.crsCode, 'Lưới đường dự phòng (ngoại tuyến - không có Overpass)', false);
+  const graph = new RoadGraph(converter.crsCode, 'Lưới đường mô phỏng', false);
   const dLon = (area.maxLon - area.minLon) / gridDivisions;
   const dLat = (area.maxLat - area.minLat) / gridDivisions;
   const ids = [];
@@ -225,9 +225,12 @@ export async function fetchOverpassRoads(area, converter, fetchImpl = fetch, sig
     signal: requestSignal,
   });
   if (!response.ok) throw new Error(`Overpass trả về ${response.status}`);
-  const json = await response.json();
-  if (json.remark) throw new Error('Overpass trả về dữ liệu đường chưa hoàn chỉnh.');
-  const graph = new RoadGraph(converter.crsCode, 'OpenStreetMap (Overpass)');
+  return buildOsmRoadGraph(await response.json(), converter, 'OpenStreetMap (Overpass)');
+}
+
+export function buildOsmRoadGraph(json, converter, dataSource) {
+  if (json.remark) throw new Error('Dữ liệu OSM chưa hoàn chỉnh.');
+  const graph = new RoadGraph(converter.crsCode, dataSource);
   const nodeById = new Map();
   for (const el of json.elements ?? []) {
     if (el.type === 'node') {

@@ -15,7 +15,7 @@ test('Windows từ chối quyền thì hiển thị hướng dẫn bật định
   assert.match(result.message, /Dịch vụ vị trí.*Windows/);
 });
 
-test('Bản Web dùng quyền trình duyệt và từ chối tọa độ ngoài phạm vi', async () => {
+test('Định vị Chromium chỉ nhận tọa độ hợp lệ', async () => {
   const position = { latitude: 21.03, longitude: 105.85, accuracy: 25 };
   const browser = { getCurrentPosition: resolve => resolve({ coords: position }) };
   assert.deepEqual(await requestCurrentLocation({ browser }), { position });
@@ -24,5 +24,15 @@ test('Bản Web dùng quyền trình duyệt và từ chối tọa độ ngoài 
   assert.match((await requestCurrentLocation({ browser: invalidBrowser })).message, /tọa độ hợp lệ/);
 
   const deniedBrowser = { getCurrentPosition: (_, reject) => reject({ code: 1 }) };
-  assert.match((await requestCurrentLocation({ browser: deniedBrowser })).message, /cài đặt trình duyệt/);
+  assert.match((await requestCurrentLocation({ browser: deniedBrowser })).message, /quyền truy cập vị trí/);
+});
+
+test('Linux chưa có khóa thì hướng dẫn chọn điểm và không gọi Chromium', async () => {
+  let called = false;
+  const result = await requestCurrentLocation({
+    browserEnabled: false,
+    browser: { getCurrentPosition: (_, reject) => { called = true; reject({ code: 2 }); } },
+  });
+  assert.equal(called, false);
+  assert.match(result.message, /GOOGLE_API_KEY/);
 });

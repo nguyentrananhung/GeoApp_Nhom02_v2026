@@ -1,10 +1,46 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-export function defaultOnlineTiles() {
-  return window.location.protocol !== 'geoapp:' && navigator.onLine;
+const backgroundKey = 'geoapp.map-background';
+
+export function useMapBackground() {
+  const [onlineMap, setOnlineMap] = useState(() => {
+    try {
+      const saved = localStorage.getItem(backgroundKey);
+      if (saved === 'osm' || saved === 'grid') return saved === 'osm';
+    } catch {
+      // Fall back to the platform default when storage is unavailable.
+    }
+    return window.geoappPlatform === 'linux';
+  });
+  const [tileError, setTileError] = useState(false);
+
+  function toggleBackground() {
+    setOnlineMap(!onlineMap);
+    setTileError(false);
+    try {
+      localStorage.setItem(backgroundKey, onlineMap ? 'grid' : 'osm');
+    } catch {
+      // The current map can still switch backgrounds without storage.
+    }
+  }
+
+  function resetBackground() {
+    const onlineByDefault = window.geoappPlatform === 'linux';
+    if (onlineMap !== onlineByDefault) setTileError(false);
+    setOnlineMap(onlineByDefault);
+    try {
+      localStorage.removeItem(backgroundKey);
+    } catch {
+      // The current map can still return to the platform default without storage.
+    }
+  }
+
+  return { onlineMap, tileError, toggleBackground, resetBackground, onTileError: () => setTileError(true) };
 }
+
+export const tileErrorMessage = 'Không tải được ảnh nền OpenStreetMap. Nền lưới và các lớp phân tích vẫn hiển thị.';
 
 export function tooltipText(value) {
   const label = document.createElement('span');

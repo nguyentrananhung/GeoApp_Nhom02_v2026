@@ -4,20 +4,31 @@ GeoApp là dự án học thuật của Nhóm 02 về bao lồi, Delaunay và Vo
 
 ## Vị trí mã nguồn
 
-- `web/geometry.js` và `web/trace.js` xử lý hình học và mô phỏng. `web/benchmark.worker.js` chạy benchmark Web.
-- `web/MapAnalysis.jsx`, `web/mapAnalysis.js` và `web/spatialData.js` phụ trách demo bản đồ, phân tích không gian và nhập xuất CSV/GeoJSON.
-- `web/HospitalFinder.jsx`, `web/hospitals.js` và `web/routing.js` phụ trách demo bệnh viện và định tuyến. `electron/` tích hợp giao diện Web với Electron.
+- `electron/renderer/geometry.js` và `electron/renderer/trace.js` xử lý hình học và mô phỏng. `electron/renderer/benchmark.worker.js` chạy benchmark.
+- Trong `electron/renderer/`, `MapAnalysis.jsx`, `mapAnalysis.js` và `spatialData.js` phụ trách demo bản đồ và nhập xuất CSV/GeoJSON. `HospitalFinder.jsx`, `hospitals.js` và `routing.js` phụ trách demo bệnh viện và định tuyến.
+- `electron/main.cjs` mở cửa sổ và phục vụ bản build do Vite tạo. `electron/package.mjs` đóng gói bản Windows portable.
 - `src/GeoApp.Core.TV1/` chứa bao lồi và Delaunay. `src/GeoApp.Core.TV2/` chứa Voronoi. Các mô hình và interface dùng chung nằm trong `src/GeoApp.Core/`.
 - `src/GeoApp.IO/` đọc dữ liệu. `src/GeoApp.UI/` là CLI. `src/GeoApp.Desktop/` là ứng dụng Blazor.
-- Test JavaScript nằm trong `web/tests/`. Test xUnit nằm trong `tests/GeoApp.Core.Tests/`.
+- Test JavaScript nằm trong `electron/renderer/tests/`. Test xUnit nằm trong `tests/GeoApp.Core.Tests/`.
 
 ## Khi sửa thuật toán hoặc demo
 
 - Giữ thứ tự `[kinh độ, vĩ độ]` cho WGS84 và GeoJSON. Leaflet nhận `[vĩ độ, kinh độ]`. Dùng phép chiếu UTM của vùng phân tích khi tính khoảng cách theo mét và diện tích theo mét vuông.
 - Kiểm tra trường hợp một điểm, hai điểm, tọa độ trùng và tập thẳng hàng khi thay đổi thuật toán hình học. So sánh mô phỏng, kết quả cuối và dữ liệu xuất nếu thay đổi ảnh hưởng đến cả ba.
 - Phân biệt khoảng cách đường chim bay của Voronoi với chi phí tuyến đường từ Dijkstra hoặc A*. Ghi rõ khi demo bệnh viện dùng lưới đường mô phỏng.
-- Hai bản dữ liệu bệnh viện trong `data/hospitals/` và `public/data/` phục vụ hai nhóm ứng dụng. Khi sửa dữ liệu mẫu, kiểm tra cả các bản sao liên quan.
+- Electron dùng dữ liệu bệnh viện trong `data/hospitals/` và mạng đường OSM Hà Nội trong `data/roads/`. Dữ liệu OSM đi kèm có vùng phủ giới hạn. Giữ chú giải cho tuyến lưới mô phỏng và các đoạn nối từ ghim đến nút đường.
 - Khi thay đổi thao tác demo, cập nhật mục **Demo ứng dụng** trong [README](README.md).
+- Theme Electron dùng Catppuccin Mocha. Dùng `theme.js` cho Fluent UI, Leaflet và canvas. Dùng biến màu theo vai trò trong `style.css` cho CSS. [Bảng màu Catppuccin](https://catppuccin.com/palette/)
+- Mẫu bản đồ dùng vùng Voronoi tự động theo các điểm đang xét. Chế độ vẽ xem trước vùng theo con trỏ và chỉ cập nhật sau góc thứ hai. Khi kiểm thử, xác nhận `Esc` giữ vùng cũ, các nút vùng cập nhật hình học ngay và **Đặt lại mặc định** thay thế dữ liệu chỉ khi người dùng xác nhận.
+
+## Skill và công cụ
+
+| Công việc | Skill hoặc công cụ cục bộ |
+| --- | --- |
+| Giao diện và màu sắc | `frontend-design` và `vercel-react-best-practices`. [Skill React của Vercel](https://github.com/vercel-labs/agent-skills/tree/main/skills/react-best-practices) |
+| Điều tra và sửa lỗi | Superpowers `systematic-debugging`, `test-driven-development` và `verification-before-completion`. Tái hiện lỗi rồi chạy lại cùng thao tác trên bản đã sửa. |
+| Kiểm tra Electron | `playwright` với Electron cục bộ. Dùng `npm test` cho hình học và `npm run build` để kiểm tra gói giao diện. |
+| Token của workspace Supernova | `token-migration` là skill tùy chọn cho dự án có token xuất từ Supernova. Chỉ kết nối workspace theo yêu cầu riêng. Theme GeoApp dùng bảng màu Catppuccin công khai. [Skill Supernova](https://github.com/Supernova-Studio/skills/tree/main/skills/token-migration) |
 
 ## Kiểm chứng
 

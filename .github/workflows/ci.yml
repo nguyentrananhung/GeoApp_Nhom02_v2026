@@ -6,7 +6,7 @@ permissions:
   contents: read
 
 jobs:
-  web:
+  electron-renderer:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

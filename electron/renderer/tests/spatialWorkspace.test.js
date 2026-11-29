@@ -73,3 +73,17 @@ test('Mẫu khảo sát xác định một cạnh Delaunay dài nhất trong lư
   assert.ok(result.delaunayEdges.includes(result.longestDelaunayEdge));
   assert.ok(result.longestDelaunayEdgeMeters > 0);
 });
+
+test('Điểm mới ngoài khung mẫu có ô trong vùng tự động và được báo khi bị cắt', () => {
+  const demo = scenarios[0];
+  const extra = point('Mốc mới', 105.74, 21.026);
+  const points = [...demo.points, extra];
+
+  const automatic = runGeoAnalysis(points, null);
+  assert.equal(automatic.voronoiCells.length, points.length);
+  assert.ok(automatic.voronoiCells.some(cell => cell.id === extra.id));
+
+  const fixed = runGeoAnalysis(points, demo.area);
+  assert.ok(fixed.voronoiCells.every(cell => cell.id !== extra.id));
+  assert.match(fixed.warning, /1 ô Voronoi nằm ngoài vùng phân tích/);
+});

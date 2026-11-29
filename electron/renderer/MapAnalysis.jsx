@@ -1,29 +1,43 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
-import { LeafletMap, tooltipText, defaultOnlineTiles } from './LeafletMap.jsx';
+import { LeafletMap, tileErrorMessage, tooltipText, useMapBackground } from './LeafletMap.jsx';
 import { useCurrentLocation } from './currentLocation.js';
 import { runGeoAnalysis } from './mapAnalysis.js';
 import { exportSpatialAnalysis, importSpatialPoints, pointLimit, scenarios } from './spatialData.js';
+import { mocha } from './theme.js';
 
 const formatNumber = new Intl.NumberFormat('vi', { maximumFractionDigits: 2 });
 const fmtArea = value => value < 10_000 ? `${formatNumber.format(value)} m²` : `${formatNumber.format(value / 1e6)} km²`;
 const fmtDistance = value => value < 1000 ? `${formatNumber.format(value)} m` : `${formatNumber.format(value / 1000)} km`;
 const latLng = ([lon, lat]) => [lat, lon];
 const areaBounds = area => [[area.minLat, area.minLon], [area.maxLat, area.maxLon]];
-const colors = { markers: '#163a42', hull: '#af581f', delaunay: '#415eac', voronoi: '#087066', area: '#747c88' };
+const areaFromCorners = ([lon1, lat1], [lon2, lat2]) => ({
+  minLon: Math.min(lon1, lon2), minLat: Math.min(lat1, lat2),
+  maxLon: Math.max(lon1, lon2), maxLat: Math.max(lat1, lat2),
+});
+const colors = { markers: mocha.text, hull: mocha.peach, delaunay: mocha.blue, voronoi: mocha.teal, area: mocha.subtext };
+const voronoiFills = [mocha.teal, mocha.blue, mocha.green, mocha.lavender, mocha.mauve, mocha.peach];
 const layerItems = [
   ['markers', 'Điểm dữ liệu'], ['voronoi', 'Voronoi'], ['delaunay', 'Delaunay'], ['hull', 'Bao lồi'], ['area', 'Vùng phân tích'],
 ];
 const initialLayers = { markers: true, area: true, hull: false, delaunay: false, voronoi: true };
-const modes = [['pan', 'Di chuyển'], ['add', 'Thêm điểm'], ['area', 'Vẽ vùng']];
+const modes = [['pan', 'Di chuyển'], ['add', 'Thêm điểm']];
 const workspaceKey = 'geoapp.spatial-workspace.v1';
+const sampleSource = 'Mẫu Hà Nội';
 
 function initialWorkspace() {
   const fallback = { scenarioId: scenarios[0].id, points: scenarios[0].points,
-    source: 'Mẫu Hà Nội', area: scenarios[0].area, group: '', show: initialLayers };
+    source: sampleSource, area: null, group: '', show: initialLayers };
   try {
     const saved = JSON.parse(localStorage.getItem(workspaceKey));
-    return Array.isArray(saved?.points) ? { ...fallback, ...saved } : fallback;
+    if (!Array.isArray(saved?.points)) return fallback;
+    // Older workspaces saved the demo viewport as a fixed Voronoi boundary.
+    const demo = scenarios.find(item => item.id === saved.scenarioId);
+    if (saved.version === undefined && saved.source === fallback.source && demo &&
+        Object.entries(demo.area).every(([key, value]) => saved.area?.[key] === value)) {
+      saved.area = null;
+    }
+    return { ...fallback, ...saved };
   } catch {
     return fallback;
   }
@@ -32,7 +46,8 @@ function initialWorkspace() {
 export default function MapAnalysis() {
   const mapRef = useRef(null);
   const fileRef = useRef(null);
-  const { locating, locate } = useCurrentLocation();
+  const resetDialogRef = useRef(null);
+  const { locating, locate, cancelLocation } = useCurrentLocation();
   const [currentPosition, setCurrentPosition] = useState(null);
   const [workspace] = useState(initialWorkspace);
   const [scenario, setScenario] = useState(() => scenarios.find(item => item.id === workspace.scenarioId) ?? scenarios[0]);
@@ -42,6 +57,7 @@ export default function MapAnalysis() {
   const [mode, setMode] = useState('pan');
   const [area, setArea] = useState(workspace.area);
   const [corner, setCorner] = useState(null);
+  const [areaError, setAreaError] = useState('');
   const [result, setResult] = useState(() => {
     const initialPoints = workspace.points.filter(p => !workspace.group || p.category === workspace.group);
     if (!initialPoints.length) return null;
@@ -54,8 +70,7 @@ export default function MapAnalysis() {
   const [show, setShow] = useState(workspace.show);
   const [cellSelection, setCellSelection] = useState(null);
   const [tab, setTab] = useState('analysis');
-  const [onlineMap, setOnlineMap] = useState(defaultOnlineTiles);
-  const [tileError, setTileError] = useState(false);
+  const { onlineMap, tileError, toggleBackground, resetBackground, onTileError } = useMapBackground();
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -66,7 +81,7 @@ export default function MapAnalysis() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(workspaceKey, JSON.stringify({ points, source, area, group, show, scenarioId: scenario.id }));
+      localStorage.setItem(workspaceKey, JSON.stringify({ version: 2, points, source, area, group, show, scenarioId: scenario.id }));
     } catch {
       // The workspace can still be exported when local storage is unavailable.
     }
@@ -77,17 +92,13 @@ export default function MapAnalysis() {
     if (!map) return;
     const layer = L.layerGroup().addTo(map);
 
-    if (show.area && area) {
-      L.rectangle(areaBounds(area), { color: colors.area, weight: 1, dashArray: '5 5', fill: false }).addTo(layer);
-    }
     if (result) {
       if (show.voronoi) {
-        const fills = ['#13a595', '#76c2b6', '#447f93', '#a4cfa1', '#367d72', '#8bb1c2'];
         result.voronoiCells.forEach((cell, index) => {
           const selected = selectedCell === cell;
           const polygon = L.polygon(cell.polygon.map(latLng), {
             color: colors.voronoi, weight: selected ? 4 : 2,
-            fillColor: fills[index % fills.length], fillOpacity: selected ? 0.55 : 0.26,
+            fillColor: voronoiFills[index % voronoiFills.length], fillOpacity: selected ? 0.46 : 0.18,
           }).bindTooltip(tooltipText(`${cell.label} · ${fmtArea(cell.areaSquareMeters)}`), { sticky: true }).addTo(layer);
           if (scenario.layer === 'voronoi' && mode === 'pan') {
             polygon.on('click', () => setCellSelection({ result, cell }));
@@ -97,7 +108,7 @@ export default function MapAnalysis() {
       if (show.delaunay) {
         L.polyline(result.delaunayEdges.map(edge => edge.map(latLng)), { color: colors.delaunay, weight: 2 }).addTo(layer);
         if (scenario.layer === 'delaunay' && result.longestDelaunayEdge) {
-          L.polyline(result.longestDelaunayEdge.map(latLng), { color: '#77509a', weight: 5 })
+          L.polyline(result.longestDelaunayEdge.map(latLng), { color: mocha.mauve, weight: 5 })
             .bindTooltip(tooltipText(`Cạnh dài nhất · ${fmtDistance(result.longestDelaunayEdgeMeters)}`)).addTo(layer);
         }
       }
@@ -106,25 +117,64 @@ export default function MapAnalysis() {
         line(result.hull.map(latLng), { color: colors.hull, weight: 3, fillOpacity: 0.08 }).addTo(layer);
       }
     }
+    if (show.area && area) {
+      L.rectangle(areaBounds(area), {
+        color: colors.area, weight: 2, dashArray: '6 5', fill: false,
+        interactive: false, className: 'analysis-area-outline',
+      }).addTo(layer);
+    }
     if (show.markers) {
       for (const point of activePoints) {
         L.circleMarker(latLng(point.lonLat), {
-          radius: 5, color: '#fff', weight: 2, fillColor: colors.markers, fillOpacity: 1,
+          radius: 5, color: mocha.crust, weight: 2, fillColor: colors.markers, fillOpacity: 1,
         }).bindTooltip(tooltipText(point.label)).addTo(layer);
       }
     }
-    if (corner) L.circleMarker(latLng(corner), { color: colors.hull, radius: 5 }).addTo(layer);
     if (currentPosition) {
-      const { latitude, longitude, accuracy } = currentPosition;
-      const label = accuracy === null ? 'Vị trí của bạn' : `Vị trí của bạn · Độ chính xác khoảng ${fmtDistance(accuracy)}`;
-      L.circleMarker([latitude, longitude], { radius: 8, color: '#fff', weight: 3, fillColor: '#1763a8', fillOpacity: 1 })
+      const { latitude, longitude, accuracy, manual } = currentPosition;
+      const locationLabel = manual ? 'Vị trí đã chọn' : 'Vị trí của bạn';
+      const label = accuracy === null ? locationLabel : `${locationLabel} · Độ chính xác khoảng ${fmtDistance(accuracy)}`;
+      L.circleMarker([latitude, longitude], { radius: 8, color: mocha.crust, weight: 3, fillColor: mocha.yellow, fillOpacity: 1 })
         .bindTooltip(tooltipText(label)).addTo(layer);
     }
     return () => layer.remove();
-  }, [activePoints, area, corner, currentPosition, mode, result, scenario.layer, selectedCell, show]);
+  }, [activePoints, area, currentPosition, mode, result, scenario.layer, selectedCell, show]);
 
   useEffect(() => {
-    frame(workspace.points, workspace.area);
+    if (mode !== 'area') return;
+    function onEscape(event) {
+      if (event.key === 'Escape' && !resetDialogRef.current?.open) cancelAreaDrawing();
+    }
+    window.addEventListener('keydown', onEscape);
+    return () => window.removeEventListener('keydown', onEscape);
+  }, [mode]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (mode !== 'area' || !corner || !map) return;
+
+    const anchor = L.circleMarker(latLng(corner), { color: mocha.lavender, radius: 5, interactive: false }).addTo(map);
+    const preview = L.rectangle([latLng(corner), latLng(corner)], {
+      color: mocha.lavender, weight: 2, dashArray: '5 5', fillOpacity: 0.16,
+      interactive: false, className: 'area-draft-outline',
+    });
+
+    function movePreview({ latlng }) {
+      const { lat, lng } = latlng.wrap();
+      preview.setBounds(areaBounds(areaFromCorners(corner, [lng, lat]))).addTo(map);
+    }
+    function hidePreview() { preview.remove(); }
+
+    map.on('mousemove', movePreview).on('mouseout', hidePreview);
+    return () => {
+      map.off('mousemove', movePreview).off('mouseout', hidePreview);
+      preview.remove();
+      anchor.remove();
+    };
+  }, [mode, corner]);
+
+  useEffect(() => {
+    frame(workspace.points, workspace.area ?? (workspace.source === sampleSource ? scenario.area : null));
   }, []);
 
   function frame(dataset = activePoints, boundary = area) {
@@ -133,24 +183,43 @@ export default function MapAnalysis() {
   }
 
   function locateUser() {
+    if (mode === 'area') cancelAreaDrawing();
     setStatus('Đang lấy vị trí hiện tại…');
     void locate(position => {
       setCurrentPosition(position);
       const map = mapRef.current;
       map?.setView([position.latitude, position.longitude], Math.max(map.getZoom(), 14), { animate: false });
       setStatus('Đã đưa bản đồ đến vị trí hiện tại.');
-    }, setStatus);
+    }, message => {
+      setMode('locate');
+      setCorner(null);
+      setStatus(`${message} Bấm trên bản đồ để chọn vị trí.`);
+    });
   }
 
-  function updateArea(next) {
-    if (!(next.minLon < next.maxLon && next.minLat < next.maxLat) || next.minLat < -80 || next.maxLat > 84 ||
-        next.minLon < -180 || next.maxLon > 180) {
-      setStatus('Chọn một vùng có diện tích dương trong phạm vi tọa độ được hỗ trợ.');
+  function startAreaDrawing() {
+    cancelLocation();
+    setMode('area');
+    setCorner(null);
+    setAreaError('');
+  }
+
+  function cancelAreaDrawing() {
+    setMode('pan');
+    setCorner(null);
+    setAreaError('');
+  }
+
+  function applyArea(next, message) {
+    if (next && (!(next.minLon < next.maxLon && next.minLat < next.maxLat) || next.minLat < -80 || next.maxLat > 84 ||
+        next.minLon < -180 || next.maxLon > 180)) {
+      setAreaError('Vùng cần có chiều rộng, chiều cao dương và nằm trong phạm vi tọa độ hỗ trợ.');
       return;
     }
+    cancelAreaDrawing();
     setArea(next);
-    setResult(null);
-    setStatus('Vùng phân tích đã thay đổi. Bấm Chạy phân tích để cập nhật.');
+    if (next) setShow(layers => ({ ...layers, area: true }));
+    analyze(next, message);
   }
 
   function onMapClick(lon, lat) {
@@ -161,7 +230,11 @@ export default function MapAnalysis() {
       setStatus('Chọn vị trí trong phạm vi vĩ độ −80 đến 84.');
       return;
     }
-    if (mode === 'add') {
+    if (mode === 'locate') {
+      setCurrentPosition({ latitude: lat, longitude: lon, accuracy: null, manual: true });
+      setMode('pan');
+      setStatus('Đã đánh dấu vị trí đã chọn.');
+    } else if (mode === 'add') {
       if (points.length >= pointLimit) {
         setStatus(`Bộ dữ liệu đã đạt giới hạn ${pointLimit} điểm.`);
         return;
@@ -173,26 +246,33 @@ export default function MapAnalysis() {
       setStatus('Đã thêm điểm. Bấm Chạy phân tích để cập nhật.');
     } else if (!corner) {
       setCorner([lon, lat]);
-      setStatus('Chọn góc đối diện để hoàn thành vùng phân tích.');
+      setAreaError('');
     } else {
-      updateArea({ minLon: Math.min(corner[0], lon), maxLon: Math.max(corner[0], lon),
-        minLat: Math.min(corner[1], lat), maxLat: Math.max(corner[1], lat) });
-      setCorner(null);
+      applyArea(areaFromCorners(corner, [lon, lat]), 'Đã áp dụng vùng đã vẽ.');
     }
   }
 
   function loadDemo(next = scenario) {
     setScenario(next);
     setPoints(next.points);
-    setSource('Mẫu Hà Nội');
+    setSource(sampleSource);
     setGroup('');
-    setArea(next.area);
-    setCorner(null);
-    setMode('pan');
+    setArea(null);
+    cancelAreaDrawing();
     setShow({ ...initialLayers, voronoi: false, [next.layer]: true });
-    setResult(runGeoAnalysis(next.points, next.area));
+    setResult(runGeoAnalysis(next.points, null));
     setStatus(`Đã nạp ${next.points.length} điểm mẫu cho “${next.name}”.`);
     frame(next.points, next.area);
+  }
+
+  function resetWorkspace() {
+    cancelLocation();
+    loadDemo(scenarios[0]);
+    resetBackground();
+    setCurrentPosition(null);
+    setCellSelection(null);
+    setTab('analysis');
+    setStatus('Đã khôi phục không gian làm việc mặc định.');
   }
 
   async function importFile(event) {
@@ -207,7 +287,7 @@ export default function MapAnalysis() {
       setSource(file.name);
       setGroup('');
       setArea(null);
-      setCorner(null);
+      cancelAreaDrawing();
       setResult(null);
       setTab('data');
       setStatus(`Đã nhập ${imported.points.length} điểm.${imported.ignored ? ` Bỏ qua ${imported.ignored} đối tượng không phải điểm.` : ''}`);
@@ -219,12 +299,20 @@ export default function MapAnalysis() {
     }
   }
 
-  function run() {
+  function analyze(boundary, message = '') {
     try {
-      const next = runGeoAnalysis(activePoints, area);
+      const next = activePoints.length ? runGeoAnalysis(activePoints, boundary) : null;
       setResult(next);
-      setStatus(`Đã phân tích ${next.uniqueCount} điểm duy nhất trong ${formatNumber.format(next.elapsedMs)} ms.`);
+      setCellSelection(null);
+      if (!next) {
+        setStatus(message);
+        return;
+      }
+      setShow(layers => layers.hull || layers.delaunay || layers.voronoi ? layers : { ...layers, [scenario.layer]: true });
+      const summary = `Đã phân tích ${next.uniqueCount} điểm duy nhất trong ${formatNumber.format(next.elapsedMs)} ms.`;
+      setStatus(message ? `${message} ${summary}` : summary);
     } catch (error) {
+      setResult(null);
       setStatus(error.message);
     }
   }
@@ -232,8 +320,8 @@ export default function MapAnalysis() {
   function useViewport() {
     const bounds = mapRef.current?.getBounds();
     if (!bounds) return;
-    updateArea({ minLon: bounds.getWest(), minLat: bounds.getSouth(), maxLon: bounds.getEast(), maxLat: bounds.getNorth() });
-    setCorner(null);
+    applyArea(areaFromCorners([bounds.getWest(), bounds.getSouth()], [bounds.getEast(), bounds.getNorth()]),
+      'Đã dùng khung nhìn làm vùng cố định.');
   }
 
   function exportFile() {
@@ -256,6 +344,10 @@ export default function MapAnalysis() {
 
   const largestCell = result?.voronoiCells.reduce((largest, cell) =>
     !largest || cell.areaSquareMeters > largest.areaSquareMeters ? cell : largest, null);
+  const drawingArea = mode === 'area';
+  const areaDescription = drawingArea
+    ? (corner ? 'Bấm góc đối diện để áp dụng.' : 'Bấm góc thứ nhất trên bản đồ.')
+    : (area ? 'Vùng cố định' : 'Tự động theo tập điểm');
 
   return <section className="spatial-page" aria-labelledby="map-title">
     <div className="spatial-heading">
@@ -267,33 +359,59 @@ export default function MapAnalysis() {
         <input type="file" ref={fileRef} hidden accept=".csv,.geojson,.json" onChange={importFile} />
         <button className="geo-button" onClick={() => fileRef.current?.click()} disabled={busy}>{busy ? 'Đang đọc tệp…' : 'Nhập dữ liệu'}</button>
         <button className="geo-button" onClick={exportFile} disabled={!activePoints.length}>Xuất GeoJSON</button>
+        <button className="geo-button workspace-reset" aria-haspopup="dialog" disabled={busy} onClick={() => {
+          resetDialogRef.current.returnValue = '';
+          resetDialogRef.current.showModal();
+        }}>Đặt lại mặc định</button>
       </div>
     </div>
+    <dialog ref={resetDialogRef} className="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-description"
+      onClose={event => { if (event.currentTarget.returnValue === 'reset') resetWorkspace(); }}>
+      <h2 id="reset-title">Đặt lại không gian làm việc</h2>
+      <p id="reset-description">Bộ điểm hiện tại sẽ được thay bằng mẫu Hà Nội. GeoApp sẽ khôi phục vùng tự động, lớp bản đồ, bộ lọc và nền mặc định.</p>
+      <form method="dialog" className="reset-actions">
+        <button className="geo-button" value="cancel" autoFocus>Hủy</button>
+        <button className="geo-button geo-danger" value="reset">Đặt lại</button>
+      </form>
+    </dialog>
 
     <div className="spatial-grid">
       <article className="map-card" aria-label="Không gian bản đồ">
         <div className="map-toolbar">
           <div className="map-tools" aria-label="Công cụ bản đồ">
             {modes.map(([key, name]) => <button key={key} aria-pressed={mode === key} onClick={() => {
+              cancelAreaDrawing();
               setMode(key);
-              setCorner(null);
             }}>{name}</button>)}
           </div>
           <div className="map-tools">
             <button onClick={locateUser} disabled={locating}>{locating ? 'Đang định vị…' : 'Vị trí hiện tại'}</button>
             <button onClick={() => frame()} disabled={!activePoints.length && !area}>Về vùng dữ liệu</button>
-            <button aria-pressed={onlineMap} onClick={() => { setOnlineMap(value => !value); setTileError(false); }}>
-              {onlineMap ? 'Nền OSM' : 'Nền lưới'}
+            <button aria-pressed={onlineMap} onClick={toggleBackground}>
+              Nền OpenStreetMap
             </button>
           </div>
         </div>
+        <section className="region-strip" aria-labelledby="region-title" data-drawing={drawingArea}>
+          <div className="region-summary">
+            <h2 id="region-title">Vùng Voronoi</h2>
+            <p role="status">{areaError || areaDescription}</p>
+          </div>
+          <div className="map-tools region-actions">
+            {drawingArea ? <button onClick={cancelAreaDrawing}>Hủy vẽ <kbd>Esc</kbd></button>
+              : <button className="region-draw" onClick={startAreaDrawing} disabled={busy}>Vẽ vùng</button>}
+            <button onClick={useViewport} disabled={busy}>Dùng khung nhìn</button>
+            <button onClick={() => applyArea(null, 'Đã chuyển sang vùng tự động.')} disabled={!area || busy}>Bỏ giới hạn vùng</button>
+          </div>
+        </section>
         <div className={`spatial-map mode-${mode}`}>
-          <LeafletMap mapRef={mapRef} online={onlineMap} onTileError={() => setTileError(true)} onMapClick={onMapClick} />
-          {tileError && onlineMap && <p className="map-message">Không tải được nền OSM. Các lớp phân tích vẫn hoạt động.</p>}
+          <LeafletMap mapRef={mapRef} online={onlineMap} onTileError={onTileError} onMapClick={onMapClick} />
+          {tileError && onlineMap && <p className="map-message" role="status">{tileErrorMessage}</p>}
           {!activePoints.length && <p className="map-message">Nhập CSV, GeoJSON hoặc thêm điểm trên bản đồ.</p>}
         </div>
         <div className="map-layers" aria-label="Lớp bản đồ">
-          {layerItems.map(([key, name]) => <button key={key} aria-pressed={show[key]} onClick={() => setShow(old => ({ ...old, [key]: !old[key] }))}>
+          {layerItems.map(([key, name]) => <button key={key} aria-pressed={Boolean(show[key] && (key !== 'area' || area))}
+            disabled={key === 'area' && !area} onClick={() => setShow(old => ({ ...old, [key]: !old[key] }))}>
             <i style={{ backgroundColor: colors[key] }} />{name}
           </button>)}
         </div>
@@ -318,16 +436,13 @@ export default function MapAnalysis() {
             <p className="scenario-description">{scenario.description}</p>
             <p className="scenario-example">{scenario.application}</p>
             <button className="geo-button sample-button" onClick={() => loadDemo()} disabled={busy}>Nạp mẫu cho bài toán</button>
-            <div className="area-actions">
-              <button className="text-action" onClick={useViewport}>Dùng khung nhìn</button>
-              {area && <button className="text-action" onClick={() => { setArea(null); setResult(null); }}>Bỏ giới hạn vùng</button>}
-            </div>
+            <h3 className="result-heading">Kết quả phân tích</h3>
             <div className="spatial-metrics">
               <div><span>Ô Voronoi</span><strong>{result?.voronoiCells.length ?? '—'}</strong></div>
               <div><span>Tam giác</span><strong>{result?.delaunayTriangleCount ?? '—'}</strong></div>
               <div><span>Bao lồi</span><strong>{result ? fmtArea(result.hullAreaSquareMeters) : '—'}</strong></div>
             </div>
-            {result?.warning && <p className="spatial-note">{result.warning}</p>}
+            {result?.warning && <p className="spatial-note analysis-warning">{result.warning}</p>}
             {result?.uniqueCount === 1 && <p className="spatial-note">Một điểm duy nhất nhận toàn bộ vùng Voronoi đang xét.</p>}
             {result?.uniqueCount === 2 && <p className="spatial-note">Đường trung trực chia vùng theo điểm gần nhất.</p>}
             {largestCell && scenario.layer === 'voronoi' && <p className="spatial-note">{selectedCell
@@ -367,14 +482,14 @@ export default function MapAnalysis() {
           </>}
         </div>
         <div className="inspector-footer">
-          <button className="geo-button geo-primary" disabled={!activePoints.length || busy} onClick={run}>Chạy phân tích</button>
-          <p role="status">{status || 'Chọn một lớp trên bản đồ để xem kết quả.'}</p>
+          <button className="geo-button geo-primary" disabled={!activePoints.length || busy} onClick={() => analyze(area)}>Chạy phân tích</button>
+          <p role="status">{status || 'Thêm điểm hoặc chọn một lớp để khảo sát kết quả.'}</p>
         </div>
       </aside>
     </div>
     <footer className="spatial-footer">
       <span>{activePoints.length}/{points.length} điểm đang xét</span>
-      <span>{result?.crsCode ?? 'WGS84'} · {area ? 'Có vùng phân tích' : 'Vùng tự động theo điểm'}</span>
+      <span>{result?.crsCode ?? 'WGS84'}</span>
       <span>{onlineMap ? 'Nền OpenStreetMap' : 'Nền lưới ngoại tuyến'}</span>
     </footer>
   </section>;

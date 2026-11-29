@@ -1,7 +1,11 @@
 // Danh mục chuyên khoa + lọc bệnh viện + điều phối Smart Hospital Finder (tương đương GeoApp.Core.Hospitals + HospitalFinderService).
 import { UtmConverter, distanceMeters } from './utm.js';
 import { hullOf, clipCell } from './geometry.js';
-import { buildFallbackGrid, fetchOverpassRoads, dijkstraToTargets, aStar, ROAD_SPEED_MPS } from './routing.js';
+import { buildFallbackGrid, buildOsmRoadGraph, fetchOverpassRoads, dijkstraToTargets, aStar, ROAD_SPEED_MPS } from './routing.js';
+
+// Vùng phủ dữ liệu Hà Nội đi kèm, dùng cùng giới hạn với HospitalFinderService.
+const inHanoiCoverage = ([lon, lat]) => lon >= 105.78 && lon <= 105.87 && lat >= 20.99 && lat <= 21.06;
+const hasRoads = graph => graph.nodes.size >= 10 && graph.directedEdgeCount >= 10;
 
 export const specialties = [
   { id: 'emergency_general', name: 'Cấp cứu đa khoa', category: 'Cấp cứu' },
@@ -117,7 +121,7 @@ function buildVoronoiCells(sites, userPlanar, converter) {
 export async function searchHospitals({
   userLon, userLat, hospitals, query,
   criterion = 'ShortestDistance', preferredAlgorithm = 'A*',
-  useOverpass = false, fetchImpl = fetch, signal,
+  useOverpass = false, fetchImpl = fetch, loadLocalRoads, signal,
 }) {
   signal?.throwIfAborted();
   const user = [userLon, userLat];
@@ -128,7 +132,7 @@ export async function searchHospitals({
     return {
       crsCode: converter.crsCode, totalHospitalsEvaluated: hospitals.length, eligibleCount: 0,
       roadCandidateCount: 0, topHospitals: [], voronoiCells: [], roadEdgesSample: [],
-      roadDataSource: null, hasReliableSpeedData: false, roadNodeCount: 0, roadEdgeCount: 0,
+      roadDataSource: null, hasReliableSpeedData: false, usesFallbackGrid: false, roadNodeCount: 0, roadEdgeCount: 0,
       nearestStraightLine: null, nearestStraightLineMeters: null, optimalByRoad: null,
       notice: 'Không tìm thấy bệnh viện nào đáp ứng đầy đủ các tiêu chí bắt buộc. Hãy thử nới lỏng điều kiện lọc.',
     };
@@ -156,20 +160,30 @@ export async function searchHospitals({
   let notice = null;
   if (useOverpass) {
     try {
-      graph = await fetchOverpassRoads(area, converter, fetchImpl, signal);
+      const downloaded = await fetchOverpassRoads(area, converter, fetchImpl, signal);
       signal?.throwIfAborted();
-      if (graph.nodes.size < 10 || graph.directedEdgeCount < 10) {
-        graph = buildFallbackGrid(area, allCoords, converter, 30);
-        notice = 'Overpass API trả về quá ít đoạn đường trong khu vực; đã dùng lưới đường dự phòng ngoại tuyến.';
-      }
+      if (hasRoads(downloaded)) graph = downloaded;
+      else notice = 'Overpass trả về quá ít dữ liệu đường.';
     } catch {
       signal?.throwIfAborted();
-      graph = buildFallbackGrid(area, allCoords, converter, 30);
-      notice = 'Không kết nối được Overpass API; đã dùng lưới đường dự phòng ngoại tuyến.';
+      notice = 'Không tải được mạng đường từ Overpass.';
     }
-  } else {
+  }
+  if (!graph && loadLocalRoads && allCoords.every(inHanoiCoverage)) {
+    try {
+      const local = await loadLocalRoads(signal);
+      signal?.throwIfAborted();
+      const bundled = buildOsmRoadGraph(local, converter, 'OpenStreetMap Hà Nội (dữ liệu đi kèm)');
+      if (hasRoads(bundled)) graph = bundled;
+    } catch {
+      signal?.throwIfAborted();
+    }
+  }
+  const usesFallbackGrid = !graph;
+  if (usesFallbackGrid) {
     graph = buildFallbackGrid(area, allCoords, converter, 30);
-    notice = 'Đang dùng lưới đường dự phòng ngoại tuyến (có thể bật tải đường thực từ Overpass OSM).';
+    notice = [notice, 'Tuyến nét đứt chạy trên lưới mô phỏng và có thể lệch khỏi đường thực tế.',
+      !useOverpass && 'Bật Overpass để thử tải mạng đường OSM.'].filter(Boolean).join(' ');
   }
 
   const { node: userNode, snapDistance: userSnap } = graph.snapToNearestNode(user, converter);
@@ -193,7 +207,7 @@ export async function searchHospitals({
       return {
         match: info.match, straightLineMeters: info.euclidMeters, roadMeters: null, durationSeconds: null,
         isNearestStraightLine: info.match.hospital.id === nearest.match.hospital.id,
-        isOptimalByRoad: false, route: [], dijkstraVisited: null, aStarVisited: null, dijkstraMs: null, aStarMs: null,
+        isOptimalByRoad: false, route: [], accessLinks: [], dijkstraVisited: null, aStarVisited: null, dijkstraMs: null, aStarMs: null,
       };
     }
     const aRes = aStar(graph, userNode.id, info.node.id, criterion);
@@ -201,12 +215,14 @@ export async function searchHospitals({
     const snapTotal = userSnap + info.snapDist;
     const roadMeters = chosen.totalDistanceMeters + snapTotal;
     const durationSeconds = chosen.estimatedDurationSeconds + snapTotal / ROAD_SPEED_MPS.Service;
-    const route = [user, ...chosen.nodeIds.map(id => graph.nodes.get(id).lonLat),
-      [info.match.hospital.longitude, info.match.hospital.latitude]];
+    const route = chosen.nodeIds.map(id => graph.nodes.get(id).lonLat);
+    const hospital = [info.match.hospital.longitude, info.match.hospital.latitude];
+    const accessLinks = [[user, route[0]], [route.at(-1), hospital]]
+      .filter(([[lon1, lat1], [lon2, lat2]]) => lon1 !== lon2 || lat1 !== lat2);
     return {
       match: info.match, straightLineMeters: info.euclidMeters, roadMeters, durationSeconds,
       isNearestStraightLine: info.match.hospital.id === nearest.match.hospital.id,
-      isOptimalByRoad: false, route,
+      isOptimalByRoad: false, route, accessLinks,
       dijkstraVisited: dijRes.visitedNodeCount, aStarVisited: aRes.found ? aRes.visitedNodeCount : null,
       dijkstraMs: dijRes.elapsedMs, aStarMs: aRes.found ? aRes.elapsedMs : null,
     };
@@ -238,6 +254,7 @@ export async function searchHospitals({
     crsCode: converter.crsCode,
     roadDataSource: graph.dataSource,
     hasReliableSpeedData: graph.hasReliableSpeedData,
+    usesFallbackGrid,
     totalHospitalsEvaluated: hospitals.length,
     eligibleCount: eligible.length,
     roadCandidateCount: candidates.length,
