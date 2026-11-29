@@ -61,7 +61,9 @@ Mở **Tranh Delaunay** (`#/mosaic`). Dùng ảnh mẫu, bấm **Nhập ảnh** 
 
 Dùng các nút **Ảnh gốc**, **Cạnh**, **Điểm góc**, **Lưới** và **Tranh** để xem từng bước. Canny tự phát hiện cạnh và Shi–Tomasi tìm điểm góc. Chế độ **Theo chi tiết** ưu tiên các mốc trên cạnh và góc, còn **Rải đều** phủ mốc khắp khung ảnh. Mỗi tam giác lấy màu trung bình từ các pixel bên trong.
 
-Điều chỉnh từ 100 đến 1.500 điểm để xem hai cách lấy mẫu ở cùng số lượng mốc. RMSE RGB càng thấp thì màu của bản dựng càng gần ảnh gốc theo từng pixel. Trong lớp **Tranh**, bấm **Xuất PNG** ở bản muốn lưu.
+Điều chỉnh từ 100 đến 5.000 điểm để xem hai cách lấy mẫu ở cùng số lượng mốc. RMSE RGB càng thấp thì màu của bản dựng càng gần ảnh gốc theo từng pixel. Trong lớp **Tranh**, bấm **Xuất PNG** ở bản muốn lưu.
+
+Mở **So sánh kéo** và kéo vạch ngay trên ảnh để đối chiếu ảnh gốc bên trái với bản tranh **Theo chi tiết** bên phải. Có thể chọn vạch bằng phím Tab rồi dùng các phím mũi tên, Home và End.
 
 ## Mô phỏng và benchmark
 

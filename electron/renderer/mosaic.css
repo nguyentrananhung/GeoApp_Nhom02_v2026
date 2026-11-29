@@ -135,9 +135,10 @@
 
 .mosaic-art,
 .mosaic-placeholder {
+  --mosaic-art-height: clamp(230px, 49dvh, 610px);
   display: grid;
   place-items: center;
-  height: clamp(230px, 49dvh, 610px);
+  height: var(--mosaic-art-height);
   background: var(--geo-map);
 }
 
@@ -147,6 +148,79 @@
   min-width: 0;
   aspect-ratio: auto;
   object-fit: contain;
+}
+
+.mosaic-wipe-art {
+  --mosaic-art-height: clamp(280px, 60dvh, 780px);
+}
+
+.mosaic-wipe {
+  position: relative;
+  width: min(100%, calc(var(--mosaic-art-height) * var(--mosaic-ratio)));
+  aspect-ratio: var(--mosaic-ratio);
+  user-select: none;
+}
+
+.mosaic-wipe canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.mosaic-wipe-source {
+  clip-path: inset(0 calc(100% - var(--mosaic-split)) 0 0);
+}
+
+.mosaic-wipe-line,
+.mosaic-wipe-handle {
+  position: absolute;
+  background: var(--geo-accent);
+  pointer-events: none;
+}
+
+.mosaic-wipe-line {
+  inset-block: 0;
+  left: var(--mosaic-split);
+  width: 2px;
+  transform: translateX(-50%);
+  box-shadow: 0 0 0 1px var(--geo-map);
+}
+
+.mosaic-wipe-handle {
+  left: var(--mosaic-split);
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--geo-map);
+  border-radius: 50%;
+  color: var(--geo-on-accent);
+  font-weight: 700;
+  box-shadow: 0 2px 8px #11111b88;
+}
+
+.mosaic-wipe .mosaic-wipe-range {
+  position: absolute;
+  inset: 0;
+  appearance: none;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+
+.mosaic-wipe-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 2px;
+  height: 20px;
+}
+
+.mosaic-wipe:has(.mosaic-wipe-range:focus-visible) .mosaic-wipe-handle {
+  outline: 2px solid var(--geo-ink);
+  outline-offset: 3px;
 }
 
 .mosaic-placeholder {
@@ -174,5 +248,6 @@
 }
 
 @media (max-width: 700px) {
-  .mosaic-art, .mosaic-placeholder { height: clamp(190px, 42dvh, 420px); }
+  .mosaic-art, .mosaic-placeholder { --mosaic-art-height: clamp(190px, 42dvh, 420px); }
+  .mosaic-wipe-art { --mosaic-art-height: clamp(230px, 52dvh, 520px); }
 }

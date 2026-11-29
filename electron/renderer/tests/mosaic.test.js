@@ -49,3 +49,15 @@ test('Ảnh đồng màu dùng điểm dự phòng và tái tạo màu chính x�
     assert.deepEqual(Array.from(variant.colors.slice(0, 3)), [37, 92, 144]);
   }
 });
+
+test('Lưới 5.000 điểm phủ kín ảnh ở cả hai cách lấy mẫu', () => {
+  const source = image(384, 256, (x, y) =>
+    (Math.floor(x / 24) + Math.floor(y / 16)) % 2 ? [240, 220, 90] : [20, 30, 55]);
+  const result = analyzeMosaic(source, 5000);
+  for (const variant of [result.adaptive, result.uniform]) {
+    assert.equal(variant.points.length, 5000);
+    assert.equal(new Set(variant.triangles).size, 5000);
+    assert.equal(variant.coveredPixels, source.width * source.height);
+    assert.ok(Number.isFinite(variant.rmse));
+  }
+});

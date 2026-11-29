@@ -10,6 +10,7 @@ const views = [
   ['corners', 'Điểm góc'],
   ['mesh', 'Lưới'],
   ['mosaic', 'Tranh'],
+  ['wipe', 'So sánh kéo'],
 ];
 const formattedNumber = new Intl.NumberFormat('vi', { maximumFractionDigits: 2 });
 
@@ -93,6 +94,43 @@ function MosaicPreview({ title, image, view, result, variant, onExport }) {
   </figure>;
 }
 
+function MosaicWipe({ image, result }) {
+  const sourceCanvas = useRef(null);
+  const mosaicCanvas = useRef(null);
+  const [split, setSplit] = useState(50);
+  const ratio = image.width / image.height;
+  const variant = result.adaptive;
+
+  useEffect(() => {
+    paint(sourceCanvas.current, image, 'source');
+  }, [image]);
+
+  useEffect(() => {
+    paint(mosaicCanvas.current, image, 'mosaic', result, variant);
+  }, [image, result, variant]);
+
+  return <figure className="panel mosaic-preview">
+    <figcaption className="mosaic-preview-heading">
+      <div>
+        <h2>Ảnh gốc ↔ Tranh theo chi tiết</h2>
+        <p>Kéo vạch để so sánh cùng một vị trí trên ảnh.</p>
+      </div>
+      <p>{variant.points.length} điểm</p>
+    </figcaption>
+    <div className="mosaic-art mosaic-wipe-art">
+      <div className="mosaic-wipe" style={{ '--mosaic-ratio': ratio, '--mosaic-split': split + '%' }}>
+        <canvas ref={mosaicCanvas} role="img" aria-label="Tranh theo chi tiết" />
+        <canvas ref={sourceCanvas} className="mosaic-wipe-source" role="img" aria-label="Ảnh gốc" />
+        <div className="mosaic-wipe-line" aria-hidden="true" />
+        <div className="mosaic-wipe-handle" aria-hidden="true">‹ ›</div>
+        <input type="range" className="mosaic-wipe-range" min="0" max="100" value={split}
+          aria-label="Vị trí vạch so sánh" aria-valuetext={split + '% ảnh gốc, ' + (100 - split) + '% tranh'}
+          onChange={event => setSplit(Number(event.target.value))} />
+      </div>
+    </div>
+  </figure>;
+}
+
 export default function MosaicStudio({ onDownload }) {
   const [source, setSource] = useState(createMosaicSample);
   const [budget, setBudget] = useState(300);
@@ -146,7 +184,7 @@ export default function MosaicStudio({ onDownload }) {
       const next = await readLocalImage(file, '#fff');
       if (request !== fileRequest.current) return;
       setSource(next);
-      setView('mosaic');
+      setView(currentView => currentView === 'wipe' ? currentView : 'mosaic');
     } catch (error) {
       if (request === fileRequest.current) {
         setNotice(error.message);
@@ -161,7 +199,7 @@ export default function MosaicStudio({ onDownload }) {
     setReading(false);
     setNotice('');
     setSource(createMosaicSample());
-    setView('mosaic');
+    setView(currentView => currentView === 'wipe' ? currentView : 'mosaic');
   }
 
   function exportPng(canvas, name) {
@@ -198,7 +236,7 @@ export default function MosaicStudio({ onDownload }) {
       </div>
       <div className="mosaic-budget">
         <label htmlFor="mosaic-points">Số điểm</label>
-        <input id="mosaic-points" type="range" min="100" max="1500" step="10" value={budget}
+        <input id="mosaic-points" type="range" min="100" max="5000" step="10" value={budget}
           onChange={event => {
             setBudget(Number(event.target.value));
             setNotice('');
@@ -213,7 +251,7 @@ export default function MosaicStudio({ onDownload }) {
         event.preventDefault();
         void loadFile(event.dataTransfer.files[0]);
       }}>
-      {canShow && comparison ? <>
+      {view === 'wipe' && result ? <MosaicWipe image={source.image} result={result} /> : canShow && comparison ? <>
         <MosaicPreview title="Rải đều" image={source.image} view={view} result={result} variant={result.uniform}
           onExport={canvas => exportPng(canvas, 'delaunay-rai-deu.png')} />
         <MosaicPreview title="Theo chi tiết" image={source.image} view={view} result={result} variant={result.adaptive}
