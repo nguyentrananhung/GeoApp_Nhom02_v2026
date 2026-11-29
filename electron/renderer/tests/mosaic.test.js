@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { analyzeMosaic, detectImageFeatures, prepareMosaic } from '../mosaic.js';
+import { createMosaicColors } from '../mosaicWasm.js';
 
 function image(width, height, pixel) {
   const data = new Uint8ClampedArray(width * height * 4);
@@ -70,4 +72,17 @@ test('Phân tích lại cùng ảnh với số điểm khác cho kết quả gi�
   assert.deepEqual(first, analyzeMosaic(source, 107));
   assert.deepEqual(second, analyzeMosaic(source, 253));
   assert.strictEqual(first.edges, second.edges);
+});
+
+test('C++ Wasm và JavaScript tô khớp hai lưới 10.000 điểm và phủ kín ảnh', async () => {
+  const bytes = await readFile(new URL('../geometry_kernels.wasm', import.meta.url));
+  const { instance } = await WebAssembly.instantiate(bytes);
+  const source = image(384, 256, (x, y) =>
+    (Math.floor(x / 24) + Math.floor(y / 16)) % 2 ? [240, 220, 90] : [20, 30, 55]);
+  const result = prepareMosaic(source, createMosaicColors(instance))(10_000);
+  assert.deepEqual(result, analyzeMosaic(source, 10_000));
+  for (const variant of [result.adaptive, result.uniform]) {
+    assert.equal(new Set(variant.triangles).size, 10_000);
+    assert.equal(variant.coveredPixels, source.width * source.height);
+  }
 });

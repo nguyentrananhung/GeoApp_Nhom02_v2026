@@ -11,7 +11,9 @@
     "build": "vite build",
     "desktop": "npm run build && electron .",
     "dist:win": "npm run build && node electron/package.mjs",
-    "test": "node --test electron/renderer/tests/*.test.js"
+    "dist:linux": "npm run build && node electron/package.mjs out linux",
+    "test": "node --test electron/renderer/tests/*.test.js",
+    "build:wasm": "node electron/native/build-wasm.mjs"
   },
   "engines": {
     "node": ">=22.12.0"

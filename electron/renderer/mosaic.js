@@ -212,9 +212,8 @@ function adaptivePoints(width, height, total, features) {
 
 const cross = (a, b, x, y) => (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
 
-function reconstruct(image, points) {
+function colorMosaicInJs(image, points, triangles) {
   const { width, height, data } = image;
-  const { triangles } = Delaunay.from(points);
   const colors = new Uint8ClampedArray(triangles.length);
   const covered = new Uint8Array(width * height);
   let coveredPixels = 0;
@@ -270,10 +269,10 @@ function reconstruct(image, points) {
     coveredPixels += count;
     error += squared - 2 * (r * red + g * green + bColor * blue) + count * (r * r + g * g + bColor * bColor);
   }
-  return { points, triangles, colors, coveredPixels, rmse: Math.sqrt(Math.max(0, error) / (3 * coveredPixels)) };
+  return { colors, coveredPixels, rmse: Math.sqrt(Math.max(0, error) / (3 * coveredPixels)) };
 }
 
-export function prepareMosaic(image) {
+export function prepareMosaic(image, colorMosaic = colorMosaicInJs) {
   const { width, height, data } = image;
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 2 || height < 2 ||
       data?.length !== width * height * 4) {
@@ -287,6 +286,16 @@ export function prepareMosaic(image) {
   }
   edgeCandidates.sort((a, b) => strength[b] - strength[a]);
 
+  function reconstruct(points) {
+    const { triangles } = Delaunay.from(points);
+    try {
+      return { points, triangles, ...colorMosaic(image, points, triangles) };
+    } catch (error) {
+      if (colorMosaic === colorMosaicInJs) throw error;
+      return { points, triangles, ...colorMosaicInJs(image, points, triangles) };
+    }
+  }
+
   return total => {
     if (!Number.isInteger(total) || total < 4) throw new Error('Ảnh hoặc số điểm không hợp lệ.');
     const adaptive = adaptivePoints(width, height, total, { corners, edgeCandidates });
@@ -296,8 +305,8 @@ export function prepareMosaic(image) {
       edges,
       corners: adaptive.corners,
       edgePointCount: adaptive.edgePointCount,
-      adaptive: reconstruct(image, adaptive.points),
-      uniform: reconstruct(image, uniform),
+      adaptive: reconstruct(adaptive.points),
+      uniform: reconstruct(uniform),
     };
   };
 }

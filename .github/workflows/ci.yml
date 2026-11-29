@@ -16,7 +16,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run build
+      - run: npm run dist:linux
+      - run: node scripts/smoke-package.mjs out/GeoApp-linux-x64/GeoApp
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GeoApp-Linux-x64
+          path: out/GeoApp-linux-x64
+          if-no-files-found: error
 
   desktop:
     runs-on: windows-latest
@@ -27,7 +33,15 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm test
       - run: npm run dist:win
+      - run: node scripts/smoke-package.mjs out/GeoApp-win32-x64/GeoApp.exe
+      - name: Verify the prebuilt Wasm asset is packaged
+        run: |
+          $entries = npm exec --offline -- asar list out/GeoApp-win32-x64/resources/app.asar
+          if ($LASTEXITCODE -ne 0 -or -not ($entries | Select-String -Quiet 'geometry_kernels-.*\.wasm$')) {
+            throw 'Missing page warp Wasm in the Windows bundle.'
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: GeoApp-Windows-x64

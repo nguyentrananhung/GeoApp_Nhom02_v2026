@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { detectPageLines, flattenPage } from '../pageFlatten.js';
+import { createPageWarp } from '../pageWarp.js';
 
 const width = 360;
 const height = 280;
@@ -50,4 +52,15 @@ test('keeps flat lines nearly unchanged and rejects a blank page', () => {
   const result = flattenPage(original, detectPageLines(original));
   assert.ok(deviation(result.image) <= deviation(original) + 0.5);
   assert.equal(detectPageLines({ width, height, data: new Uint8ClampedArray(width * height * 4).fill(255) }), null);
+});
+
+test('prebuilt C++ Wasm matches the JavaScript warp and reuses its memory across pages', async () => {
+  const bytes = await readFile(new URL('../geometry_kernels.wasm', import.meta.url));
+  const { instance } = await WebAssembly.instantiate(bytes);
+  const warp = createPageWarp(instance);
+  for (const curved of [true, false, true]) {
+    const original = page(curved);
+    const model = detectPageLines(original);
+    assert.deepEqual(warp(original, model), flattenPage(original, model));
+  }
 });

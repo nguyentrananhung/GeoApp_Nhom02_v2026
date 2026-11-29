@@ -1,0 +1,386 @@
+[
+  {
+    "id": "osm-way-848915398",
+    "name": "Bệnh viện An Việt",
+    "longitude": 105.8422594,
+    "latitude": 20.997136,
+    "dataSource": "https://www.openstreetmap.org/way/848915398",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-1318933629",
+    "name": "Bệnh viện Bưu điện",
+    "longitude": 105.831309,
+    "latitude": 20.990462,
+    "dataSource": "https://www.openstreetmap.org/way/1318933629",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-1063191491",
+    "name": "Bệnh viện Bưu điện (cơ sở 2)",
+    "longitude": 105.8521234,
+    "latitude": 21.0112634,
+    "dataSource": "https://www.openstreetmap.org/way/1063191491",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-136258986",
+    "name": "Bệnh viện Bệnh Nhiệt đới Trung ương",
+    "longitude": 105.8388831,
+    "latitude": 21.0021332,
+    "dataSource": "https://www.openstreetmap.org/way/136258986",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-1468500882",
+    "name": "Bệnh viện Châm cứu Trung ương",
+    "longitude": 105.8193783,
+    "latitude": 21.0082178,
+    "dataSource": "https://www.openstreetmap.org/way/1468500882",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-702456216",
+    "name": "Bệnh viện Da liễu Hà Nội",
+    "longitude": 105.8385861,
+    "latitude": 21.0281103,
+    "dataSource": "https://www.openstreetmap.org/way/702456216",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-1192868592",
+    "name": "Bệnh viện Da liễu Trung ương",
+    "longitude": 105.8387631,
+    "latitude": 21.003801,
+    "dataSource": "https://www.openstreetmap.org/way/1192868592",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-1503681273",
+    "name": "Bệnh viện Dệt May",
+    "longitude": 105.8649171,
+    "latitude": 20.9963727,
+    "dataSource": "https://www.openstreetmap.org/way/1503681273",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-570573930",
+    "name": "Bệnh viện Giao thông Vận tải",
+    "longitude": 105.8025875,
+    "latitude": 21.0261377,
+    "dataSource": "https://www.openstreetmap.org/way/570573930",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-838076289",
+    "name": "Bệnh viện Hữu Nghị",
+    "longitude": 105.8617595,
+    "latitude": 21.0154534,
+    "dataSource": "https://www.openstreetmap.org/way/838076289",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-relation-9790506",
+    "name": "Bệnh viện Hữu nghị Việt Nam - Cuba",
+    "longitude": 105.8501905,
+    "latitude": 21.024625,
+    "dataSource": "https://www.openstreetmap.org/relation/9790506",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-703386650",
+    "name": "Bệnh viện K",
+    "longitude": 105.8461355,
+    "latitude": 21.0268963,
+    "dataSource": "https://www.openstreetmap.org/way/703386650",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-1192868591",
+    "name": "Bệnh viện Lão khoa Trung ương",
+    "longitude": 105.8395966,
+    "latitude": 21.0036327,
+    "dataSource": "https://www.openstreetmap.org/way/1192868591",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-704147393",
+    "name": "Bệnh viện Mắt Hà Nội (Trụ sở chính)",
+    "longitude": 105.8503006,
+    "latitude": 21.0240784,
+    "dataSource": "https://www.openstreetmap.org/way/704147393",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-node-11601353636",
+    "name": "Bệnh viện Mắt Kỹ thuật cao Hà Nội",
+    "longitude": 105.849466,
+    "latitude": 21.0168006,
+    "dataSource": "https://www.openstreetmap.org/node/11601353636",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-863234980",
+    "name": "Bệnh viện Mắt Quốc tế DND",
+    "longitude": 105.8496681,
+    "latitude": 21.0129915,
+    "dataSource": "https://www.openstreetmap.org/way/863234980",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-1456814208",
+    "name": "Bệnh viện Mắt Quốc tế Việt - Nga Hà Nội",
+    "longitude": 105.7936087,
+    "latitude": 21.0389593,
+    "dataSource": "https://www.openstreetmap.org/way/1456814208",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-842605269",
+    "name": "Bệnh viện Mắt Trung ương",
+    "longitude": 105.8495995,
+    "latitude": 21.0176301,
+    "dataSource": "https://www.openstreetmap.org/way/842605269",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-node-11625397936",
+    "name": "Bệnh viện Mắt Việt Nhật",
+    "longitude": 105.8502987,
+    "latitude": 21.0145775,
+    "dataSource": "https://www.openstreetmap.org/node/11625397936",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-136259226",
+    "name": "Bệnh viện Nội tiết Trung ương",
+    "longitude": 105.8150138,
+    "latitude": 21.0123966,
+    "dataSource": "https://www.openstreetmap.org/way/136259226",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-863796138",
+    "name": "Bệnh viện Phổi Hà Nội",
+    "longitude": 105.8583866,
+    "latitude": 21.0033713,
+    "dataSource": "https://www.openstreetmap.org/way/863796138",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-163764047",
+    "name": "Bệnh viện Phổi Trung ương",
+    "longitude": 105.8134109,
+    "latitude": 21.0423434,
+    "dataSource": "https://www.openstreetmap.org/way/163764047",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-199148844",
+    "name": "Bệnh viện Phụ sản Hà Nội",
+    "longitude": 105.8074644,
+    "latitude": 21.0268213,
+    "dataSource": "https://www.openstreetmap.org/way/199148844",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-1395273007",
+    "name": "Bệnh viện Phụ sản Hà Nội (cơ sở 2)",
+    "longitude": 105.8602894,
+    "latitude": 21.0110832,
+    "dataSource": "https://www.openstreetmap.org/way/1395273007",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-1521151736",
+    "name": "Bệnh viện Phục hồi chức năng Hà Nội",
+    "longitude": 105.8046132,
+    "latitude": 20.9992611,
+    "dataSource": "https://www.openstreetmap.org/way/1521151736",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-159949212",
+    "name": "Bệnh viện Quân y 354",
+    "longitude": 105.8120457,
+    "latitude": 21.0400936,
+    "dataSource": "https://www.openstreetmap.org/way/159949212",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-703386658",
+    "name": "Bệnh viện Răng Hàm Mặt Trung ương Hà Nội",
+    "longitude": 105.8464373,
+    "latitude": 21.0277635,
+    "dataSource": "https://www.openstreetmap.org/way/703386658",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-1192868593",
+    "name": "Bệnh viện Tai-Mũi-Họng Trung ương",
+    "longitude": 105.8405781,
+    "latitude": 20.9996733,
+    "dataSource": "https://www.openstreetmap.org/way/1192868593",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-906732062",
+    "name": "Bệnh viện Thận Hà Nội",
+    "longitude": 105.8064109,
+    "latitude": 21.0189013,
+    "dataSource": "https://www.openstreetmap.org/way/906732062",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-1451587785",
+    "name": "Bệnh viện Tâm thần ban ngày Mai Hương",
+    "longitude": 105.8512988,
+    "latitude": 20.9987722,
+    "dataSource": "https://www.openstreetmap.org/way/1451587785",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-863796137",
+    "name": "Bệnh viện Ung bướu Hà Nội",
+    "longitude": 105.8593391,
+    "latitude": 21.0040116,
+    "dataSource": "https://www.openstreetmap.org/way/863796137",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-1158639496",
+    "name": "Bệnh viện Việt Pháp",
+    "longitude": 105.8404443,
+    "latitude": 21.0036321,
+    "dataSource": "https://www.openstreetmap.org/way/1158639496",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-849686727",
+    "name": "Bệnh viện Y học cổ truyền Bộ Công an",
+    "longitude": 105.7891728,
+    "latitude": 20.9960981,
+    "dataSource": "https://www.openstreetmap.org/way/849686727",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-relation-17177480",
+    "name": "Bệnh viện Y học cổ truyền Trung ương",
+    "longitude": 105.8482711,
+    "latitude": 21.0161461,
+    "dataSource": "https://www.openstreetmap.org/relation/17177480",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-node-12621772111",
+    "name": "Bệnh viện mắt Sài Gòn Hà Nội 1",
+    "longitude": 105.8104566,
+    "latitude": 21.0115478,
+    "dataSource": "https://www.openstreetmap.org/node/12621772111",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-914894808",
+    "name": "Bệnh viện Đa khoa Hoè Nhai",
+    "longitude": 105.8460314,
+    "latitude": 21.040858,
+    "dataSource": "https://www.openstreetmap.org/way/914894808",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-node-12000027489",
+    "name": "Bệnh viện Đa khoa Hoè Nhai - Cơ sở 2",
+    "longitude": 105.8458691,
+    "latitude": 21.0471714,
+    "dataSource": "https://www.openstreetmap.org/node/12000027489",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-node-13136496646",
+    "name": "Bệnh viện Đa khoa Hà Thành",
+    "longitude": 105.8265892,
+    "latitude": 21.0266223,
+    "dataSource": "https://www.openstreetmap.org/node/13136496646",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-702456223",
+    "name": "Bệnh viện Đa khoa Hồng Hà",
+    "longitude": 105.8390572,
+    "latitude": 21.0268166,
+    "dataSource": "https://www.openstreetmap.org/way/702456223",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-700671946",
+    "name": "Bệnh viện Đa khoa Hồng Ngọc",
+    "longitude": 105.8442985,
+    "latitude": 21.0424816,
+    "dataSource": "https://www.openstreetmap.org/way/700671946",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-1051883527",
+    "name": "Bệnh viện Đa khoa Hồng Phát",
+    "longitude": 105.841644,
+    "latitude": 21.0183636,
+    "dataSource": "https://www.openstreetmap.org/way/1051883527",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-699905197",
+    "name": "Bệnh viện Đa khoa Quốc tế Thu Cúc",
+    "longitude": 105.8144085,
+    "latitude": 21.0451718,
+    "dataSource": "https://www.openstreetmap.org/way/699905197",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-1205244304",
+    "name": "Bệnh viện Đa khoa Quốc tế Vinmec Times City",
+    "longitude": 105.8666473,
+    "latitude": 20.9959685,
+    "dataSource": "https://www.openstreetmap.org/way/1205244304",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-1421773641",
+    "name": "Bệnh viện Đa khoa Tràng An",
+    "longitude": 105.8353451,
+    "latitude": 21.0256896,
+    "dataSource": "https://www.openstreetmap.org/way/1421773641",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-163711327",
+    "name": "Bệnh viện Đa khoa Đống Đa",
+    "longitude": 105.8267948,
+    "latitude": 21.0155559,
+    "dataSource": "https://www.openstreetmap.org/way/163711327",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-way-857438584",
+    "name": "Bệnh viện Đông Đô",
+    "longitude": 105.8379891,
+    "latitude": 21.0093319,
+    "dataSource": "https://www.openstreetmap.org/way/857438584",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-node-11949875397",
+    "name": "Bệnh viện đa khoa Nông nghiệp 2",
+    "longitude": 105.8209988,
+    "latitude": 21.0135889,
+    "dataSource": "https://www.openstreetmap.org/node/11949875397",
+    "verificationStatus": "Unverified"
+  },
+  {
+    "id": "osm-relation-21653334",
+    "name": "Viện Huyết học - Truyền máu Trung ương",
+    "longitude": 105.7883187,
+    "latitude": 21.0246967,
+    "dataSource": "https://www.openstreetmap.org/relation/21653334",
+    "verificationStatus": "Unverified"
+  }
+]

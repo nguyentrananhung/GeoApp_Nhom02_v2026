@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const hospitals = JSON.parse(readFileSync(join(here, '../../../data/hospitals/vietnam_hospitals.json'), 'utf8'));
+const osmHospitals = JSON.parse(readFileSync(join(here, '../../../data/hospitals/hanoi_osm_hospitals.json'), 'utf8'));
 const emptyQuery = { requiredSpecialtyIds: [], preferredSpecialtyIds: [], requiredServiceNames: [], filterMode: 'And' };
 
 test('UTM: múi chiếu và vòng lặp thuận-nghịch', () => {
@@ -138,6 +139,26 @@ test('Dùng đường Hà Nội đi kèm và tách đoạn nối ngoài mạng O
     .map(({ lon, lat }) => `${lon},${lat}`));
   assert.ok(route.length > 1 && route.every(point => roadNodes.has(point.join(','))));
   assert.deepEqual(accessLinks, [[user, route[0]], [route.at(-1), [match.hospital.longitude, match.hospital.latitude]]]);
+});
+
+test('Các bệnh viện OSM có ghim và dùng được trong tìm tuyến theo vị trí', async () => {
+  const all = [...hospitals, ...osmHospitals];
+  assert.equal(new Set(all.map(hospital => hospital.id)).size, all.length);
+  assert.ok(osmHospitals.length >= 40);
+  for (const hospital of osmHospitals) {
+    assert.ok(hospital.longitude >= 105.78 && hospital.longitude <= 105.87);
+    assert.ok(hospital.latitude >= 20.99 && hospital.latitude <= 21.06);
+    assert.equal(hospital.verificationStatus, 'Unverified');
+    assert.equal(hospital.emergencyCapability, undefined);
+  }
+  const localRoads = JSON.parse(readFileSync(join(here, '../../../data/roads/hanoi_roads.json'), 'utf8'));
+  const summary = await searchHospitals({
+    userLon: 105.849, userLat: 21.013, hospitals: all, query: emptyQuery,
+    loadLocalRoads: async () => localRoads,
+  });
+  assert.equal(summary.eligibleCount, all.length);
+  assert.equal(summary.usesFallbackGrid, false);
+  assert.ok(summary.topHospitals.some(result => result.match.hospital.id.startsWith('osm-') && result.route.length > 1));
 });
 
 test('Ngoài vùng đường Hà Nội, tìm kiếm báo rõ tuyến dùng lưới mô phỏng', async () => {

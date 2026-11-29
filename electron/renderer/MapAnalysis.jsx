@@ -4,7 +4,8 @@ import { LeafletMap, tileErrorMessage, tooltipText, useMapBackground } from './L
 import { useCurrentLocation } from './currentLocation.js';
 import { runGeoAnalysis } from './mapAnalysis.js';
 import { exportSpatialAnalysis, importSpatialPoints, pointLimit, scenarios } from './spatialData.js';
-import { mocha } from './theme.js';
+import { useGeoPalette } from './theme.js';
+import BinarySwitch from './BinarySwitch.jsx';
 
 const formatNumber = new Intl.NumberFormat('vi', { maximumFractionDigits: 2 });
 const fmtArea = value => value < 10_000 ? `${formatNumber.format(value)} m²` : `${formatNumber.format(value / 1e6)} km²`;
@@ -15,8 +16,6 @@ const areaFromCorners = ([lon1, lat1], [lon2, lat2]) => ({
   minLon: Math.min(lon1, lon2), minLat: Math.min(lat1, lat2),
   maxLon: Math.max(lon1, lon2), maxLat: Math.max(lat1, lat2),
 });
-const colors = { markers: mocha.text, hull: mocha.peach, delaunay: mocha.blue, voronoi: mocha.teal, area: mocha.subtext };
-const voronoiFills = [mocha.teal, mocha.blue, mocha.green, mocha.lavender, mocha.mauve, mocha.peach];
 const layerItems = [
   ['markers', 'Điểm dữ liệu'], ['voronoi', 'Voronoi'], ['delaunay', 'Delaunay'], ['hull', 'Bao lồi'], ['area', 'Vùng phân tích'],
 ];
@@ -44,6 +43,10 @@ function initialWorkspace() {
 }
 
 export default function MapAnalysis() {
+  const palette = useGeoPalette();
+  const colors = useMemo(() => ({
+    markers: palette.text, hull: palette.peach, delaunay: palette.blue, voronoi: palette.teal, area: palette.subtext,
+  }), [palette]);
   const mapRef = useRef(null);
   const fileRef = useRef(null);
   const resetDialogRef = useRef(null);
@@ -93,6 +96,8 @@ export default function MapAnalysis() {
     if (!map) return;
     const layer = L.layerGroup().addTo(map);
 
+    const voronoiFills = [palette.teal, palette.blue, palette.green, palette.lavender, palette.mauve, palette.peach];
+
     if (result) {
       if (show.voronoi) {
         result.voronoiCells.forEach((cell, index) => {
@@ -110,7 +115,7 @@ export default function MapAnalysis() {
       if (show.delaunay) {
         L.polyline(result.delaunayEdges.map(edge => edge.map(latLng)), { color: colors.delaunay, weight: 2 }).addTo(layer);
         if (scenario.layer === 'delaunay' && result.longestDelaunayEdge) {
-          L.polyline(result.longestDelaunayEdge.map(latLng), { color: mocha.mauve, weight: 5 })
+          L.polyline(result.longestDelaunayEdge.map(latLng), { color: palette.mauve, weight: 5 })
             .bindTooltip(tooltipText(`Cạnh dài nhất · ${fmtDistance(result.longestDelaunayEdgeMeters)}`)).addTo(layer);
         }
       }
@@ -128,7 +133,7 @@ export default function MapAnalysis() {
     if (show.markers) {
       for (const point of activePoints) {
         L.circleMarker(latLng(point.lonLat), {
-          radius: 5, color: mocha.crust, weight: 2, fillColor: colors.markers, fillOpacity: 1,
+          radius: 5, color: palette.crust, weight: 2, fillColor: colors.markers, fillOpacity: 1,
         }).bindTooltip(tooltipText(point.label)).addTo(layer);
       }
     }
@@ -136,11 +141,11 @@ export default function MapAnalysis() {
       const { latitude, longitude, accuracy, manual } = currentPosition;
       const locationLabel = manual ? 'Vị trí đã chọn' : 'Vị trí của bạn';
       const label = accuracy === null ? locationLabel : `${locationLabel} · Độ chính xác khoảng ${fmtDistance(accuracy)}`;
-      L.circleMarker([latitude, longitude], { radius: 8, color: mocha.crust, weight: 3, fillColor: mocha.yellow, fillOpacity: 1 })
+      L.circleMarker([latitude, longitude], { radius: 8, color: palette.crust, weight: 3, fillColor: palette.yellow, fillOpacity: 1 })
         .bindTooltip(tooltipText(label)).addTo(layer);
     }
     return () => layer.remove();
-  }, [activePoints, area, currentPosition, mode, result, scenario.layer, selectedCell, show]);
+  }, [activePoints, area, colors, currentPosition, mode, palette, result, scenario.layer, selectedCell, show]);
 
   useEffect(() => {
     if (mode === 'pan') return;
@@ -157,9 +162,9 @@ export default function MapAnalysis() {
     const map = mapRef.current;
     if (mode !== 'area' || !corner || !map) return;
 
-    const anchor = L.circleMarker(latLng(corner), { color: mocha.lavender, radius: 5, interactive: false }).addTo(map);
+    const anchor = L.circleMarker(latLng(corner), { color: palette.lavender, radius: 5, interactive: false }).addTo(map);
     const preview = L.rectangle([latLng(corner), latLng(corner)], {
-      color: mocha.lavender, weight: 2, dashArray: '5 5', fillOpacity: 0.16,
+      color: palette.lavender, weight: 2, dashArray: '5 5', fillOpacity: 0.16,
       interactive: false, className: 'area-draft-outline',
     });
 
@@ -175,7 +180,7 @@ export default function MapAnalysis() {
       preview.remove();
       anchor.remove();
     };
-  }, [mode, corner]);
+  }, [mode, corner, palette]);
 
   useEffect(() => {
     frame(workspace.points, workspace.area ?? (workspace.source === sampleSource ? scenario.area : null));
@@ -339,6 +344,12 @@ export default function MapAnalysis() {
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 
+  function changeGroup(next) {
+    setGroup(next);
+    setResult(null);
+    setStatus('Đã đổi nhóm. Bấm Chạy phân tích để cập nhật.');
+  }
+
   function removePoint(id) {
     const next = points.filter(point => point.id !== id);
     setPoints(next);
@@ -472,15 +483,15 @@ export default function MapAnalysis() {
           </> : <>
             <h2>Điểm dữ liệu</h2>
             <p className="dataset-source" title={source}>{source} · {activePoints.length}/{points.length} điểm đang xét</p>
-            <label htmlFor="point-group">Lọc theo nhóm</label>
-            <select id="point-group" value={group} onChange={event => {
-              setGroup(event.target.value);
-              setResult(null);
-              setStatus('Đã đổi nhóm. Bấm Chạy phân tích để cập nhật.');
-            }}>
-              <option value="">Tất cả các nhóm</option>
-              {groups.map(category => <option key={category}>{category}</option>)}
-            </select>
+            {groups.length === 1 ? <BinarySwitch label={'Chỉ nhóm ' + groups[0]}
+              left="Tất cả" right={groups[0]} checked={group === groups[0]}
+              onChange={checked => changeGroup(checked ? groups[0] : '')} /> : <>
+              <label htmlFor="point-group">Lọc theo nhóm</label>
+              <select id="point-group" value={group} onChange={event => changeGroup(event.target.value)}>
+                <option value="">Tất cả các nhóm</option>
+                {groups.map(category => <option key={category}>{category}</option>)}
+              </select>
+            </>}
             <ul className="data-points">
               {activePoints.map(point => <li key={point.id}>
                 <button className="point-focus" onClick={() => mapRef.current?.panTo(latLng(point.lonLat), { animate: false })}>

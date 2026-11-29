@@ -4,8 +4,10 @@ import { Button, Checkbox } from '@fluentui/react-components';
 import { LeafletMap, tileErrorMessage, tooltipText, useMapBackground } from './LeafletMap.jsx';
 import { specialties, searchHospitals } from './hospitals.js';
 import { useCurrentLocation } from './currentLocation.js';
-import { mocha } from './theme.js';
+import { useGeoPalette } from './theme.js';
+import BinarySwitch from './BinarySwitch.jsx';
 import hospitalsUrl from '../../data/hospitals/vietnam_hospitals.json?url';
+import hanoiHospitalsUrl from '../../data/hospitals/hanoi_osm_hospitals.json?url';
 import localRoadsUrl from '../../data/roads/hanoi_roads.json?url';
 
 async function loadLocalData(url, signal) {
@@ -15,9 +17,6 @@ async function loadLocalData(url, signal) {
 }
 
 const latLng = ([lon, lat]) => [lat, lon];
-const routeColors = [mocha.blue, mocha.mauve, mocha.peach];
-const filterModes = { And: 'Phải có tất cả (AND)', Or: 'Có một trong số (OR)' };
-const routingCriteria = { ShortestDistance: 'Ngắn nhất (km)', FastestRoute: 'Nhanh nhất (thời gian)' };
 const normalizeSpecialty = value => value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replaceAll('đ', 'd').trim();
 const specialtyGroups = [...new Set(specialties.map(specialty => specialty.category))].map(category => ({
   category,
@@ -31,17 +30,8 @@ const fmtTime = s => {
   return min > 0 ? `${min} phút ${Math.round(s % 60)} giây` : `${Math.round(s)} giây`;
 };
 
-function HospitalDropdown({ id, label, value, options, onChange }) {
-  return <div className="hospital-field">
-    <label htmlFor={id}>{label}</label>
-    <select id={id} name={id} className="hospital-dropdown" value={value}
-      onChange={event => onChange(event.currentTarget.value)}>
-      {Object.entries(options).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
-    </select>
-  </div>;
-}
-
 export default function HospitalFinder() {
+  const palette = useGeoPalette();
   const mapRef = useRef(null);
   const searchRef = useRef(null);
   const revealedSummaryRef = useRef(null);
@@ -58,6 +48,7 @@ export default function HospitalFinder() {
   const [includeUnverified, setIncludeUnverified] = useState(true);
   const [filterMode, setFilterMode] = useState('And');
   const [criterion, setCriterion] = useState('ShortestDistance');
+  const [locationOnly, setLocationOnly] = useState(false);
   const [algorithm, setAlgorithm] = useState('A*');
   const [useOverpass, setUseOverpass] = useState(false);
   const { onlineMap, tileError, toggleBackground, onTileError } = useMapBackground();
@@ -78,8 +69,8 @@ export default function HospitalFinder() {
 
   useEffect(() => {
     const controller = new AbortController();
-    loadLocalData(hospitalsUrl, controller.signal)
-      .then(setHospitals)
+    Promise.all([loadLocalData(hospitalsUrl, controller.signal), loadLocalData(hanoiHospitalsUrl, controller.signal)])
+      .then(([sample, hanoi]) => setHospitals([...sample, ...hanoi]))
       .catch(() => {
         if (!controller.signal.aborted) setStatus('Không tải được dữ liệu bệnh viện mẫu.');
       });
@@ -95,29 +86,30 @@ export default function HospitalFinder() {
     const layer = L.layerGroup().addTo(map);
     const reveal = summary && revealedSummaryRef.current !== summary && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     revealedSummaryRef.current = summary;
-    L.circleMarker([user[1], user[0]], { radius: 8, color: mocha.yellow, fillOpacity: 0.9 })
+    L.circleMarker([user[1], user[0]], { radius: 8, color: palette.yellow, fillOpacity: 0.9 })
       .bindTooltip('Vị trí của bạn').addTo(layer);
     if (show.hospitals) {
       for (const h of hospitals) {
         if (h.id === optimalHospital?.id) continue;
-        L.circleMarker([h.latitude, h.longitude], { radius: 5, color: mocha.red, fillOpacity: 0.8 })
-          .bindTooltip(tooltipText(h.name)).addTo(layer);
+        L.circleMarker([h.latitude, h.longitude], { radius: 5, color: palette.red, fillOpacity: 0.8 })
+          .bindTooltip(tooltipText(h.verificationStatus === 'Unverified' ? h.name + ' · vị trí bản đồ, dịch vụ chưa xác minh' : h.name)).addTo(layer);
       }
     }
     if (summary) {
       if (show.voronoi) {
         for (const cell of summary.voronoiCells) {
           L.polygon(cell.polygon.map(([lon, lat]) => [lat, lon]), {
-            color: cell.containsUser ? mocha.peach : mocha.teal, weight: 2, dashArray: '3 3',
+            color: cell.containsUser ? palette.peach : palette.teal, weight: 2, dashArray: '3 3',
             fillOpacity: cell.containsUser ? 0.19 : 0.09,
           }).bindTooltip(tooltipText(cell.hospitalName)).addTo(layer);
         }
       }
       if (show.roads) {
         for (const [[lon1, lat1], [lon2, lat2]] of summary.roadEdgesSample) {
-          L.polyline([[lat1, lon1], [lat2, lon2]], { color: mocha.subtext, weight: 1, opacity: 0.5 }).addTo(layer);
+          L.polyline([[lat1, lon1], [lat2, lon2]], { color: palette.subtext, weight: 1, opacity: 0.5 }).addTo(layer);
         }
       }
+      const routeColors = [palette.blue, palette.mauve, palette.peach];
       summary.topHospitals.forEach((r, i) => {
         if (!(i === 0 ? show.routes : show.altRoutes)) return;
         const color = routeColors[i];
@@ -155,7 +147,7 @@ export default function HospitalFinder() {
       pin.getElement()?.setAttribute('aria-label', label);
     }
     return () => layer.remove();
-  }, [user, hospitals, summary, show, optimalHospital]);
+  }, [user, hospitals, summary, show, optimalHospital, palette]);
 
   function invalidateSearch(message = 'Tiêu chí đã thay đổi. Bấm tìm để cập nhật kết quả.') {
     searchRef.current?.abort();
@@ -182,10 +174,10 @@ export default function HospitalFinder() {
       const result = await searchHospitals({
         userLon: user[0], userLat: user[1], hospitals,
         query: {
-          requiredSpecialtyIds: selected,
+          requiredSpecialtyIds: locationOnly ? [] : selected,
           preferredSpecialtyIds: [],
-          requiredServiceNames: serviceFilter.trim() ? [serviceFilter.trim()] : [],
-          requireEmergencyCapability: requireEmergency,
+          requiredServiceNames: !locationOnly && serviceFilter.trim() ? [serviceFilter.trim()] : [],
+          requireEmergencyCapability: !locationOnly && requireEmergency,
           includeUnverifiedInEmergencyFallback: includeUnverified,
           filterMode,
         },
@@ -333,7 +325,13 @@ export default function HospitalFinder() {
             </label>)}
           </div>
         </fieldset>
-        <fieldset className="specialty-list">
+        <div className="binary-field">
+          <p>Phạm vi tìm kiếm</p>
+          <BinarySwitch label="Tìm theo vị trí, bỏ lọc chuyên khoa" left="Theo chuyên khoa" right="Theo vị trí"
+            checked={locationOnly} onChange={checked => changeFilter(setLocationOnly, checked)} />
+        </div>
+        {locationOnly && <p className="hospital-status">Tuyến dựa trên vị trí. Dịch vụ của các điểm bổ sung chưa được xác minh.</p>}
+        {!locationOnly && <><fieldset className="specialty-list">
           <legend>Chuyên khoa bắt buộc</legend>
           <div className="specialty-tools">
             <input type="search" className="text-input" aria-label="Tìm chuyên khoa" placeholder="Tìm chuyên khoa…"
@@ -358,11 +356,19 @@ export default function HospitalFinder() {
         <input id="svc" className="text-input" value={serviceFilter} onChange={e => changeFilter(setServiceFilter, e.target.value)} placeholder="vd: Cấp cứu" />
         <Checkbox checked={requireEmergency} onChange={(_, d) => changeFilter(setRequireEmergency, d.checked === true)} label="Yêu cầu khoa cấp cứu xác minh" />
         <Checkbox checked={includeUnverified} onChange={(_, d) => changeFilter(setIncludeUnverified, d.checked === true)} label="Cho phép cấp cứu chưa xác minh (dự phòng)" />
-        <HospitalDropdown id="fmode" label="Chế độ lọc chuyên khoa" value={filterMode} options={filterModes}
-          onChange={value => changeFilter(setFilterMode, value)} />
-        <HospitalDropdown id="crit" label="Tiêu chí đường đi" value={criterion} options={routingCriteria}
-          onChange={value => changeFilter(setCriterion, value)} />
+        <div className="binary-field">
+          <p>Chế độ lọc chuyên khoa</p>
+          <BinarySwitch label="Có một trong số chuyên khoa" left="Tất cả" right="Một trong số" checked={filterMode === 'Or'}
+            onChange={checked => changeFilter(setFilterMode, checked ? 'Or' : 'And')} />
+        </div>
+        </>}
+        <div className="binary-field">
+          <p>Tiêu chí đường đi</p>
+          <BinarySwitch label="Ưu tiên tuyến nhanh nhất" left="Ngắn nhất" right="Nhanh nhất" checked={criterion === 'FastestRoute'}
+            onChange={checked => changeFilter(setCriterion, checked ? 'FastestRoute' : 'ShortestDistance')} />
+        </div>
         <Checkbox checked={useOverpass} onChange={(_, d) => changeFilter(setUseOverpass, d.checked === true)} label="Tải mạng đường OSM trực tuyến qua Overpass" />
+        <p className="hospital-status">Vị trí bổ sung © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
       </aside>
     </div>
   </section>;

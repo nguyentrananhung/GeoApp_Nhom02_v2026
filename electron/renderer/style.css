@@ -25,6 +25,26 @@
   background: var(--geo-background);
   font-family: "Segoe UI", system-ui, sans-serif;
 }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --geo-background: #eff1f5;
+  --geo-surface: #fcfcfe;
+  --geo-ink: #2e344e;
+  --geo-secondary: #535975;
+  --geo-border: #ccd0da;
+  --geo-accent: #4f46aa;
+  --geo-accent-hover: #7328ae;
+  --geo-on-accent: #ffffff;
+  --geo-tint: #e6e9ef;
+  --geo-map: #e6e9ef;
+  --geo-grid: #ccd0da;
+  --geo-warning: #896000;
+  --geo-danger: #b31545;
+  --geo-route-optimal: #1954b8;
+  --geo-selected: #397322;
+  --geo-scroll-thumb: #8991a8;
+  --geo-scroll-hover: #646e8b;
+}
 html { height: 100%; overflow-y: auto; scrollbar-gutter: stable; scroll-padding-top: 12px; }
 body { margin: 0; min-height: 100%; }
 * { box-sizing: border-box; }
@@ -189,7 +209,7 @@ tbody th { font-weight: 600; }
 .specialty-option[aria-pressed="true"]::after { opacity: 1; transform: scale(1); }
 .specialty-empty { padding: 9px 4px; font-size: .82rem; }
 .algorithm-switch { min-width: 0; border: 0; padding: 0; margin: 0 0 14px; }
-.algorithm-switch legend, .hospital-field label { margin-bottom: 6px; font-size: .85rem; font-weight: 640; }
+.algorithm-switch legend { margin-bottom: 6px; font-size: .85rem; font-weight: 640; }
 .algorithm-segments {
   position: relative;
   display: grid;
@@ -224,43 +244,51 @@ tbody th { font-weight: 600; }
 .algorithm-segments label:hover { color: var(--geo-ink); }
 .algorithm-segments label:has(:checked) { color: var(--geo-accent); }
 .algorithm-segments label:has(:focus-visible) { outline: 2px solid var(--geo-accent); outline-offset: -2px; }
-.hospital-field { margin-block: 10px; }
-.hospital-dropdown {
+
+.binary-field { margin-block: 10px; }
+.binary-field > p { margin-bottom: 5px; font-size: .85rem; font-weight: 640; color: var(--geo-ink); }
+.binary-switch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
   width: 100%;
-  min-height: 42px;
-  gap: 8px;
-  padding: 8px 11px;
+  min-height: 44px;
+  padding: 5px 8px;
   border: 1px solid var(--geo-border);
   border-radius: 8px;
   background: var(--geo-background);
-  color: var(--geo-ink);
+  color: var(--geo-secondary);
   font: inherit;
+  font-size: .81rem;
+  font-weight: 600;
   cursor: pointer;
-  transition: border-color var(--geo-motion);
+  transition: border-color var(--geo-motion), background-color var(--geo-motion);
 }
-.hospital-dropdown:hover, .hospital-dropdown:open { border-color: var(--geo-accent); }
-.hospital-dropdown:focus-visible { outline: 2px solid var(--geo-accent); outline-offset: 2px; }
-.hospital-dropdown option { background: var(--geo-surface); color: var(--geo-ink); }
-@supports (appearance: base-select) {
-  .hospital-dropdown, .hospital-dropdown::picker(select) { appearance: base-select; }
-  .hospital-dropdown::picker-icon { color: var(--geo-accent); transition: transform 220ms var(--geo-ease); }
-  .hospital-dropdown:open::picker-icon { transform: rotate(180deg); }
-  .hospital-dropdown::picker(select) {
-    margin-block: 4px;
-    padding: 5px;
-    border: 1px solid var(--geo-border);
-    border-radius: 10px;
-    background: var(--geo-surface);
-    color: var(--geo-ink);
-    box-shadow: 0 12px 30px #11111b99;
-    animation: dropdown-in 210ms var(--geo-ease) both;
-  }
-  .hospital-dropdown option { min-height: 38px; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
-  .hospital-dropdown option:hover, .hospital-dropdown option:focus-visible { background: var(--geo-tint); }
-  .hospital-dropdown option:checked { color: var(--geo-accent); }
-  .hospital-dropdown option::checkmark { order: 1; margin-inline-start: auto; color: var(--geo-accent); }
+.binary-switch:hover { border-color: var(--geo-accent); background: var(--geo-tint); }
+.binary-switch:focus-visible { outline: 2px solid var(--geo-accent); outline-offset: 2px; }
+.binary-switch[aria-checked="false"] .binary-start,
+.binary-switch[aria-checked="true"] .binary-end { color: var(--geo-accent); }
+.binary-track {
+  position: relative;
+  height: 19px;
+  border: 1px solid var(--geo-accent);
+  border-radius: 99px;
+  background: var(--geo-tint);
 }
-@keyframes dropdown-in { from { opacity: 0; } to { opacity: 1; } }
+.binary-track::before {
+  content: '';
+  position: absolute;
+  inset: 2px auto auto 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--geo-accent);
+  transition: transform 220ms var(--geo-ease);
+}
+.binary-switch[aria-checked="true"] .binary-track::before { transform: translateX(15px); }
+.sidebar-settings { padding-top: 10px; border-top: 1px solid var(--geo-border); }
+
 .result-summary { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 14px 0; font-size: .92rem; }
 .result-summary dt { color: var(--geo-secondary); }
 .result-summary dd { margin: 0; font-variant-numeric: tabular-nums; }
@@ -440,7 +468,9 @@ tbody th { font-weight: 600; }
   background-image: linear-gradient(var(--geo-grid) 1px, transparent 1px), linear-gradient(90deg, var(--geo-grid) 1px, transparent 1px);
   background-size: 32px 32px;
 }
-.spatial-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.83) contrast(.9) saturate(.72); }
+:root:not([data-theme="light"]) .leaflet-map .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(.83) contrast(.9) saturate(.72);
+}
 #hospital-page .legend { background: var(--geo-background); color: var(--geo-ink); margin: 0; padding: 3px 12px; border-top: 1px solid var(--geo-border); border-radius: 0; }
 .spatial-map.mode-add .leaflet-container, .spatial-map.mode-area .leaflet-container,
 .spatial-map.mode-locate .leaflet-container { cursor: crosshair; }

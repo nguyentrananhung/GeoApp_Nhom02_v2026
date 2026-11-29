@@ -8,7 +8,7 @@ const browserLocationEnabled = process.platform !== 'linux' || Boolean(process.e
 const rendererRoot = path.resolve(__dirname, '..', 'dist');
 const contentPolicy = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://tile.openstreetmap.org",
   "connect-src 'self' https://overpass-api.de",

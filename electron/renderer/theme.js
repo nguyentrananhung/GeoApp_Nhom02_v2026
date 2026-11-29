@@ -1,4 +1,5 @@
-import { webDarkTheme } from '@fluentui/react-components';
+import { createContext, useContext } from 'react';
+import { webDarkTheme, webLightTheme } from '@fluentui/react-components';
 
 // Catppuccin Mocha, https://catppuccin.com/palette/
 export const mocha = {
@@ -20,34 +21,65 @@ export const mocha = {
   red: '#f38ba8',
 };
 
-export const mochaTheme = {
-  ...webDarkTheme,
-  colorNeutralBackground1: mocha.base,
-  colorNeutralBackground1Hover: mocha.surface0,
-  colorNeutralBackground1Pressed: mocha.surface1,
-  colorNeutralBackground1Selected: mocha.surface0,
-  colorNeutralBackground2: mocha.mantle,
-  colorNeutralBackground3: mocha.surface0,
-  colorNeutralBackgroundDisabled: mocha.surface0,
-  colorNeutralForeground1: mocha.text,
-  colorNeutralForeground1Hover: mocha.text,
-  colorNeutralForeground2: mocha.subtext,
-  colorNeutralForeground3: mocha.subtext,
-  colorNeutralForegroundOnBrand: mocha.crust,
-  colorNeutralForegroundInverted: mocha.crust,
-  colorNeutralStroke1: mocha.surface2,
-  colorNeutralStroke1Hover: mocha.lavender,
-  colorNeutralStroke2: mocha.surface1,
-  colorBrandBackground: mocha.lavender,
-  colorBrandBackgroundHover: mocha.mauve,
-  colorBrandBackgroundPressed: mocha.blue,
-  colorBrandForeground1: mocha.lavender,
-  colorBrandForeground2: mocha.lavender,
-  colorCompoundBrandBackground: mocha.lavender,
-  colorCompoundBrandBackgroundHover: mocha.mauve,
-  colorCompoundBrandBackgroundPressed: mocha.blue,
-  colorCompoundBrandForeground1: mocha.lavender,
-  colorCompoundBrandStroke: mocha.lavender,
-  colorStrokeFocus1: mocha.crust,
-  colorStrokeFocus2: mocha.lavender,
+// Catppuccin Latte with darker accent colors for controls and fine lines.
+export const latte = {
+  crust: '#e6e9ef',
+  mantle: '#eff1f5',
+  base: '#fcfcfe',
+  surface0: '#e6e9ef',
+  surface1: '#ccd0da',
+  surface2: '#858ca5',
+  subtext: '#535975',
+  text: '#2e344e',
+  lavender: '#4f46aa',
+  mauve: '#7328ae',
+  blue: '#1954b8',
+  peach: '#ad4813',
+  teal: '#08776f',
+  green: '#397322',
+  yellow: '#896000',
+  red: '#b31545',
+};
+
+export const themePalettes = { dark: mocha, light: latte };
+export const GeoPaletteContext = createContext(mocha);
+export const useGeoPalette = () => useContext(GeoPaletteContext);
+
+function createFluentTheme(base, palette, onBrand) {
+  return {
+    ...base,
+    colorNeutralBackground1: palette.base,
+    colorNeutralBackground1Hover: palette.surface0,
+    colorNeutralBackground1Pressed: palette.surface1,
+    colorNeutralBackground1Selected: palette.surface0,
+    colorNeutralBackground2: palette.mantle,
+    colorNeutralBackground3: palette.surface0,
+    colorNeutralBackgroundDisabled: palette.surface0,
+    colorNeutralForeground1: palette.text,
+    colorNeutralForeground1Hover: palette.text,
+    colorNeutralForeground2: palette.subtext,
+    colorNeutralForeground3: palette.subtext,
+    colorNeutralForegroundOnBrand: onBrand,
+    colorNeutralForegroundInverted: onBrand,
+    colorNeutralStroke1: palette.surface2,
+    colorNeutralStroke1Hover: palette.lavender,
+    colorNeutralStroke2: palette.surface1,
+    colorBrandBackground: palette.lavender,
+    colorBrandBackgroundHover: palette.mauve,
+    colorBrandBackgroundPressed: palette.blue,
+    colorBrandForeground1: palette.lavender,
+    colorBrandForeground2: palette.lavender,
+    colorCompoundBrandBackground: palette.lavender,
+    colorCompoundBrandBackgroundHover: palette.mauve,
+    colorCompoundBrandBackgroundPressed: palette.blue,
+    colorCompoundBrandForeground1: palette.lavender,
+    colorCompoundBrandStroke: palette.lavender,
+    colorStrokeFocus1: palette.crust,
+    colorStrokeFocus2: palette.lavender,
+  };
+}
+
+export const geoThemes = {
+  dark: createFluentTheme(webDarkTheme, mocha, mocha.crust),
+  light: createFluentTheme(webLightTheme, latte, '#ffffff'),
 };

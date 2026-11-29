@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { algorithms, plotBounds } from './geometry.js';
-import { mocha } from './theme.js';
+import { useGeoPalette } from './theme.js';
 
 const width = 900;
 const height = 550;
@@ -9,12 +9,6 @@ const originX = 218;
 const originY = 499;
 const screenX = x => originX + x * scale;
 const screenY = y => originY - y * scale;
-const colors = [mocha.peach, mocha.blue, mocha.teal, mocha.mauve];
-const traceColors = {
-  main: mocha.teal, guide: mocha.peach, active: mocha.yellow,
-  removed: mocha.red, muted: mocha.surface2,
-};
-
 function polygon(path, points, close = true) {
   if (!points.length) return;
   path.moveTo(...points[0]);
@@ -22,20 +16,20 @@ function polygon(path, points, close = true) {
   if (close) path.closePath();
 }
 
-function drawGrid(ctx) {
-  ctx.fillStyle = mocha.crust;
+function drawGrid(ctx, palette) {
+  ctx.fillStyle = palette.crust;
   ctx.fillRect(0, 0, width, height);
   const [left, bottom, right, top] = plotBounds;
   ctx.font = '12px system-ui';
   ctx.lineWidth = 1;
   const line = (x1, y1, x2, y2, axis) => {
-    ctx.strokeStyle = axis ? mocha.surface2 : mocha.surface0;
+    ctx.strokeStyle = axis ? palette.surface2 : palette.surface0;
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
     ctx.stroke();
   };
-  ctx.fillStyle = mocha.subtext;
+  ctx.fillStyle = palette.subtext;
   ctx.textAlign = 'center';
   for (let x = -20; x <= 120; x += 20) {
     line(screenX(x), screenY(top), screenX(x), screenY(bottom), x === 0);
@@ -46,20 +40,20 @@ function drawGrid(ctx) {
     line(screenX(left), screenY(y), screenX(right), screenY(y), y === 0);
     ctx.fillText(y, screenX(left) - 8, screenY(y) + 4);
   }
-  ctx.strokeStyle = mocha.surface2;
+  ctx.strokeStyle = palette.surface2;
   ctx.strokeRect(screenX(left), screenY(top), (right - left) * scale, (top - bottom) * scale);
   ctx.fillText('x', 873, 538);
   ctx.fillText('y', 43, 15);
 }
 
-function drawTrace(ctx, trace, tracePaths, opacity) {
+function drawTrace(ctx, trace, tracePaths, opacity, traceColors) {
   for (const { path, kind, fill } of tracePaths) {
     ctx.strokeStyle = traceColors[kind];
     ctx.lineWidth = kind === 'muted' ? .23 : .48;
     ctx.globalAlpha = kind === 'guide' || kind === 'removed' ? opacity : 1;
     ctx.setLineDash(kind === 'guide' || kind === 'removed' ? [1.3, .75] : []);
     if (fill) {
-      ctx.fillStyle = `${mocha.teal}2d`;
+      ctx.fillStyle = `${traceColors.main}2d`;
       ctx.fill(path);
     }
     ctx.stroke(path);
@@ -84,6 +78,12 @@ function drawTrace(ctx, trace, tracePaths, opacity) {
 }
 
 export function Plot({ points, result, stage = 0, layer = 'all', canvasRef, trace }) {
+  const palette = useGeoPalette();
+  const colors = [palette.peach, palette.blue, palette.teal, palette.mauve];
+  const traceColors = {
+    main: palette.teal, guide: palette.peach, active: palette.yellow,
+    removed: palette.red, muted: palette.surface2,
+  };
   const last = useRef(null);
   const [hover, setHover] = useState(null);
   const isTrace = Boolean(trace);
@@ -123,7 +123,7 @@ export function Plot({ points, result, stage = 0, layer = 'all', canvasRef, trac
     let frame;
 
     function draw(now) {
-      drawGrid(ctx);
+      drawGrid(ctx, palette);
       const progress = animate ? Math.min((now - start) / 240, 1) : 1;
       const opacity = 1 - (1 - progress) ** 3;
       ctx.save();
@@ -144,15 +144,15 @@ export function Plot({ points, result, stage = 0, layer = 'all', canvasRef, trac
         ctx.stroke(paths[index]);
       }
       ctx.globalAlpha = 1;
-      ctx.fillStyle = mocha.text;
+      ctx.fillStyle = palette.text;
       ctx.fill(paths[4]);
-      if (trace) drawTrace(ctx, trace, tracePaths, opacity);
+      if (trace) drawTrace(ctx, trace, tracePaths, opacity, traceColors);
       ctx.restore();
       if (progress < 1) frame = requestAnimationFrame(draw);
     }
     draw(start);
     return () => cancelAnimationFrame(frame);
-  }, [canvasRef, layer, paths, result, stage, trace, tracePaths]);
+  }, [canvasRef, layer, palette, paths, result, stage, trace, tracePaths]);
 
   function inspect(event) {
     const rect = event.currentTarget.getBoundingClientRect();

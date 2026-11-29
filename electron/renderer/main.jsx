@@ -1,14 +1,15 @@
-import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Badge, Button, FluentProvider, ProgressBar, Select, Slider, Tab, TabList,
 } from '@fluentui/react-components';
 import { algorithms, generatePoints, presets, solve } from './geometry.js';
-import { Plot } from './Plot.jsx';
-import { mochaTheme } from './theme.js';
+import { GeoPaletteContext, geoThemes, themePalettes } from './theme.js';
+import BinarySwitch from './BinarySwitch.jsx';
 import './style.css';
 
 const Walkthrough = lazy(() => import('./Walkthrough.jsx'));
+const Plot = lazy(() => import('./Plot.jsx').then(module => ({ default: module.Plot })));
 const MapAnalysis = lazy(() => import('./MapAnalysis.jsx'));
 const HospitalFinder = lazy(() => import('./HospitalFinder.jsx'));
 const MosaicStudio = lazy(() => import('./MosaicStudio.jsx'));
@@ -119,7 +120,26 @@ function Benchmark({ activePreset }) {
   </section>;
 }
 
+const themeKey = 'geoapp.theme';
+
+function readTheme() {
+  try {
+    return localStorage.getItem(themeKey) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
 function App() {
+  const [appearance, setAppearance] = useState(readTheme);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = appearance;
+    try {
+      localStorage.setItem(themeKey, appearance);
+    } catch {
+      // The current window still switches themes when storage is unavailable.
+    }
+  }, [appearance]);
   const route = useHashRoute();
   const previousRoute = useRef(route);
   const mainRef = useRef(null);
@@ -177,7 +197,7 @@ function App() {
     });
   }
 
-  return <FluentProvider theme={mochaTheme} className="app-frame">
+  return <GeoPaletteContext.Provider value={themePalettes[appearance]}><FluentProvider theme={geoThemes[appearance]} className="app-frame">
     <header className="app-sidebar">
       <a className="skip-link" href="#main-content" onClick={event => {
         event.preventDefault();
@@ -194,6 +214,10 @@ function App() {
           <a href="#/packing" aria-current={route === 'packing' ? 'page' : undefined}>Khung đóng gói</a>
           <a href="#/flatten" aria-current={route === 'flatten' ? 'page' : undefined}>Làm phẳng trang sách</a>
         </nav>
+        <div className="sidebar-settings">
+          <BinarySwitch label="Giao diện tối" left="Sáng" right="Tối" checked={appearance === 'dark'}
+            onChange={dark => setAppearance(dark ? 'dark' : 'light')} />
+        </div>
       </div>
     </header>
     <main key={route} ref={mainRef} id="main-content" tabIndex={-1}
@@ -234,7 +258,9 @@ function App() {
               <Tab value="points">Chỉ điểm</Tab>
               {algorithms.map((name, index) => <Tab key={name} value={String(index)}>{name}</Tab>)}
             </TabList>
-            <Plot points={points} result={result} stage={stage} layer={layer} canvasRef={canvasRef} />
+            <Suspense fallback={<p role="status">Đang tải đồ thị…</p>}>
+              <Plot points={points} result={result} stage={stage} layer={layer} canvasRef={canvasRef} />
+            </Suspense>
           </article>
           <aside className="panel controls" aria-labelledby="controls-title">
             <h2 id="controls-title">Điều khiển mô phỏng</h2>
@@ -281,7 +307,7 @@ function App() {
       <Benchmark activePreset={presetId} />
       </>}
     </main>
-  </FluentProvider>;
+  </FluentProvider></GeoPaletteContext.Provider>;
 }
 
 createRoot(document.getElementById('root')).render(<App />);

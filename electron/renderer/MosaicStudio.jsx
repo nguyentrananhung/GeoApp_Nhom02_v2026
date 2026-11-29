@@ -3,6 +3,7 @@ import { mocha } from './theme.js';
 import { createMosaicSample } from './mosaicSample.js';
 import { readLocalImage } from './localImage.js';
 import ImageWipe from './ImageWipe.jsx';
+import { closeMosaicBitmaps, drawMosaicTriangles } from './mosaicPaint.js';
 import './mosaic.css';
 
 const views = [
@@ -15,12 +16,17 @@ const views = [
 ];
 const formattedNumber = new Intl.NumberFormat('vi', { maximumFractionDigits: 2 });
 const minPoints = 100;
-const maxPoints = 5000;
+const maxPoints = 10_000;
 
 function paint(canvas, image, view, result, variant) {
   canvas.width = image.width;
   canvas.height = image.height;
   const ctx = canvas.getContext('2d');
+
+  if (view === 'mosaic' && variant.bitmap) {
+    ctx.drawImage(variant.bitmap, 0, 0);
+    return;
+  }
 
   if (view === 'edges') {
     const pixels = ctx.createImageData(image.width, image.height);
@@ -54,28 +60,7 @@ function paint(canvas, image, view, result, variant) {
     return;
   }
 
-  const { points, triangles, colors } = variant;
-  const mesh = view === 'mesh';
-  ctx.strokeStyle = mocha.teal;
-  ctx.lineWidth = mesh ? 1 : 0.75;
-  if (mesh) {
-    ctx.fillStyle = 'rgba(17, 17, 27, .43)';
-    ctx.fillRect(0, 0, image.width, image.height);
-  }
-  for (let i = 0; i < triangles.length; i += 3) {
-    ctx.beginPath();
-    ctx.moveTo(...points[triangles[i]]);
-    ctx.lineTo(...points[triangles[i + 1]]);
-    ctx.lineTo(...points[triangles[i + 2]]);
-    ctx.closePath();
-    if (!mesh) {
-      const color = 'rgb(' + colors[i] + ',' + colors[i + 1] + ',' + colors[i + 2] + ')';
-      ctx.fillStyle = color;
-      ctx.strokeStyle = color;
-      ctx.fill();
-    }
-    ctx.stroke();
-  }
+  drawMosaicTriangles(ctx, variant, view === 'mesh' ? mocha.teal : undefined);
 }
 
 function MosaicPreview({ title, image, view, result, variant, onExport }) {
@@ -131,7 +116,7 @@ function MosaicBudget({ budget, onChange }) {
     setDraft(null);
     const points = Number(value);
     if (value !== '' && Number.isInteger(points)) {
-      onChange(Math.min(maxPoints, Math.max(minPoints, points)));
+      onChange(Math.min(maxPoints, Math.max(minPoints, points)), false);
     }
   }
 
@@ -140,11 +125,11 @@ function MosaicBudget({ budget, onChange }) {
     <input id="mosaic-points" type="range" min={minPoints} max={maxPoints} value={budget}
       onChange={event => {
         setDraft(null);
-        onChange(Number(event.target.value));
+        onChange(Number(event.target.value), true);
       }} />
     <input className="mosaic-budget-number" type="number" min={minPoints} max={maxPoints} inputMode="numeric"
       aria-label="Nhập số điểm" value={draft ?? budget} onChange={event => setDraft(event.target.value)}
-      onBlur={event => commit(event.target.value)}
+      onBlur={event => { if (draft !== null) commit(event.target.value); }}
       onKeyDown={event => {
         if (event.key === 'Enter') {
           event.preventDefault();
@@ -157,7 +142,7 @@ function MosaicBudget({ budget, onChange }) {
 
 export default function MosaicStudio({ onDownload }) {
   const [source, setSource] = useState(createMosaicSample);
-  const [budget, setBudget] = useState(300);
+  const [{ budget, defer }, setBudget] = useState({ budget: 300, defer: false });
   const [view, setView] = useState('mosaic');
   const [job, setJob] = useState(null);
   const [reading, setReading] = useState(false);
@@ -179,25 +164,32 @@ export default function MosaicStudio({ onDownload }) {
       setJob({ source, budget, message: 'Không khởi động được bộ xử lý ảnh. Hãy thử lại với ảnh mẫu.' });
     }
 
-    const timer = setTimeout(() => {
+    function requestRender() {
       try {
         const firstRequest = !workerRef.current;
         worker = workerRef.current ?? new Worker(new URL('./mosaic.worker.js', import.meta.url), { type: 'module' });
         workerRef.current = worker;
         worker.onmessage = ({ data }) => {
           if (data.budget === budget) setJob({ ...data, source });
+          else closeMosaicBitmaps(data.result);
         };
         worker.onerror = fail;
         worker.postMessage(firstRequest ? { image: source.image, budget } : { budget });
       } catch {
         fail();
       }
-    }, 130);
+    }
+
+    const timer = defer ? setTimeout(requestRender, 45) : undefined;
+    if (!defer) requestRender();
     return () => {
       clearTimeout(timer);
-      if (worker) worker.onmessage = null;
+      if (worker) worker.onmessage = ({ data }) => closeMosaicBitmaps(data.result);
     };
-  }, [source, budget]);
+  }, [source, budget, defer]);
+
+  const jobResult = job?.result;
+  useEffect(() => () => closeMosaicBitmaps(jobResult), [jobResult]);
 
   const current = job?.source === source;
   const result = current ? job.result : null;
@@ -266,8 +258,8 @@ export default function MosaicStudio({ onDownload }) {
         {views.map(([id, label]) => <button className="geo-button" key={id} aria-pressed={view === id}
           disabled={id !== 'source' && !result && !pending} onClick={() => setView(id)}>{label}</button>)}
       </div>
-      <MosaicBudget budget={budget} onChange={points => {
-        setBudget(points);
+      <MosaicBudget budget={budget} onChange={(points, defer) => {
+        setBudget(previous => previous.budget === points && previous.defer === defer ? previous : { budget: points, defer });
         setNotice('');
       }} />
     </div>

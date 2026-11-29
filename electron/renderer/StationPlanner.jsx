@@ -2,7 +2,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { LeafletMap, tileErrorMessage, useMapBackground } from './LeafletMap.jsx';
 import { analyzeStations, importCoverage, stationLimit } from './stationCoverage.js';
-import { mocha } from './theme.js';
+import { useGeoPalette } from './theme.js';
 import './applicationDemos.css';
 
 const sampleBoundary = [[
@@ -10,11 +10,11 @@ const sampleBoundary = [[
   [105.8443, 21.0145], [105.8443, 21.0151], [105.8400, 21.0151],
 ]];
 const sampleStations = [[105.8406, 21.0106], [105.8406, 21.0145], [105.8421, 21.0122], [105.8454, 21.0141]];
-const colors = [mocha.blue, mocha.green, mocha.mauve, mocha.teal, mocha.peach, mocha.red];
 const latLng = ([lon, lat]) => [lat, lon];
 const meters = new Intl.NumberFormat('vi', { maximumFractionDigits: 1 });
 
-function drawCells(map, rings, cells, id) {
+function drawCells(map, rings, cells, id, palette) {
+  const colors = [palette.blue, palette.green, palette.mauve, palette.teal, palette.peach, palette.red];
   const bounds = L.latLngBounds(rings[0].map(latLng));
   const northWest = map.project(bounds.getNorthWest(), 18);
   const size = map.project(bounds.getSouthEast(), 18).subtract(northWest);
@@ -55,6 +55,7 @@ function drawCells(map, rings, cells, id) {
 }
 
 export default function StationPlanner() {
+  const palette = useGeoPalette();
   const [boundary, setBoundary] = useState(sampleBoundary);
   const [base, setBase] = useState(sampleStations);
   const [added, setAdded] = useState([]);
@@ -91,31 +92,31 @@ export default function StationPlanner() {
 
   useEffect(() => {
     const layers = L.layerGroup().addTo(map.current);
-    drawCells(map.current, boundary, current.cells, clipId).addTo(layers);
+    drawCells(map.current, boundary, current.cells, clipId, palette).addTo(layers);
     L.polygon(boundary.map(ring => ring.map(latLng)), {
-      color: mocha.subtext, weight: 1.5, fill: false, interactive: false,
+      color: palette.subtext, weight: 1.5, fill: false, interactive: false,
     }).addTo(layers);
 
     if (current.point) {
       const target = latLng(current.point);
       L.circle(target, {
-        radius: current.radius, color: mocha.yellow, weight: 1.5, dashArray: '5 5',
+        radius: current.radius, color: palette.yellow, weight: 1.5, dashArray: '5 5',
         fillOpacity: 0.075, interactive: false,
       }).addTo(layers);
       L.circleMarker(target, {
-        radius: 8, color: mocha.crust, fillColor: mocha.yellow, fillOpacity: 1, weight: 2,
+        radius: 8, color: palette.crust, fillColor: palette.yellow, fillOpacity: 1, weight: 2,
       }).bindTooltip('Vị trí đề xuất').addTo(layers);
     }
     for (const site of base) {
-      L.circleMarker(latLng(site), { radius: 5, fillColor: mocha.blue, color: mocha.crust, fillOpacity: 1, weight: 2 })
+      L.circleMarker(latLng(site), { radius: 5, fillColor: palette.blue, color: palette.crust, fillOpacity: 1, weight: 2 })
         .bindTooltip('Trạm hiện có').addTo(layers);
     }
     for (const site of added) {
-      L.circleMarker(latLng(site), { radius: 6, fillColor: mocha.green, color: mocha.crust, fillOpacity: 1, weight: 2 })
+      L.circleMarker(latLng(site), { radius: 6, fillColor: palette.green, color: palette.crust, fillOpacity: 1, weight: 2 })
         .bindTooltip('Trạm bổ sung').addTo(layers);
     }
     return () => layers.remove();
-  }, [boundary, base, added, current, clipId]);
+  }, [boundary, base, added, current, clipId, palette]);
 
   function addStation(point) {
     if (!canAdd) return;

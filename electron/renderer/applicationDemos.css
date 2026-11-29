@@ -81,8 +81,8 @@
 
 .station-viewport .leaflet-map {
   background-color: var(--geo-background);
-  background-image: linear-gradient(to right, #313244 1px, transparent 1px),
-    linear-gradient(to bottom, #313244 1px, transparent 1px);
+  background-image: linear-gradient(to right, var(--geo-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--geo-grid) 1px, transparent 1px);
   background-size: 32px 32px;
 }
 
@@ -173,7 +173,7 @@
 }
 
 .demo-gain {
-  color: #a6e3a1;
+  color: var(--geo-selected);
   font-size: .85rem;
   margin: 0;
 }
@@ -210,7 +210,7 @@
 }
 
 .packing-stage {
-  background: #11111b;
+  background: var(--geo-map);
 }
 
 .packing-stage svg {
@@ -219,7 +219,7 @@
   height: 100%;
 }
 
-.packing-image-bg { fill: #181825; }
+.packing-image-bg { fill: var(--geo-background); }
 .packing-stage polygon, .packing-reference {
   vector-effect: non-scaling-stroke;
   stroke-width: 1.7;
@@ -233,9 +233,10 @@
 .packing-reference { stroke: #f38ba8; fill: none; }
 .packing-anchor { fill: #f38ba8; stroke: #11111b; }
 .packing-filename { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.station-existing { --demo-mark: #89b4fa; }
-.station-added { --demo-mark: #a6e3a1; }
-.station-gap, .packing-box-key { --demo-mark: #f9e2af; }
+.station-existing { --demo-mark: var(--geo-route-optimal); }
+.station-added { --demo-mark: var(--geo-selected); }
+.station-gap { --demo-mark: var(--geo-warning); }
+.packing-box-key { --demo-mark: #f9e2af; }
 .packing-axis-key { --demo-mark: #b4befe; }
 
 @media (max-width: 970px) {
