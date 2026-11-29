@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <base href="/" />
+    <link rel="stylesheet" href="_content/Microsoft.FluentUI.AspNetCore.Components/css/default-fuib.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+    <link rel="stylesheet" href="GeoApp.Desktop.styles.css" />
+    <link rel="stylesheet" href="geoapp.css" />
+    <HeadOutlet />
+</head>
+<body>
+    <Router AppAssembly="typeof(App).Assembly">
+        <Found Context="route">
+            <RouteView RouteData="route" />
+        </Found>
+    </Router>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="geoapp.js"></script>
+    <script src="geomap.js"></script>
+    <script src="_framework/blazor.web.js"></script>
+</body>
+</html>

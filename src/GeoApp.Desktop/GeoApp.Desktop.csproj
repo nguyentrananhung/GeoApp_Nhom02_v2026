@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>GeoApp.Desktop</RootNamespace>
+    <AssemblyName>GeoApp.Desktop</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.FluentUI.AspNetCore.Components" Version="5.1.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GeoApp.Core\GeoApp.Core.csproj" />
+    <ProjectReference Include="..\GeoApp.Core.TV1\GeoApp.Core.TV1.csproj" />
+    <ProjectReference Include="..\GeoApp.Core.TV2\GeoApp.Core.TV2.csproj" />
+    <ProjectReference Include="..\GeoApp.IO\GeoApp.IO.csproj" />
+  </ItemGroup>
+
+  <!-- Clean-room: tự động copy toàn bộ thư mục data/** (Presets, configs, outputs) sang thư mục output -->
+  <ItemGroup>
+    <Content Include="..\..\data\**\*.*" CopyToOutputDirectory="PreserveNewest" Link="data\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

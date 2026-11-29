@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "GeoApp.UI": {
+      "commandName": "Project",
+      "workingDirectory": "$(SolutionDir)"
+    }
+  }
+}

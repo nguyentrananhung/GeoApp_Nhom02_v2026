@@ -1,0 +1,257 @@
+@page "/hospitals"
+@rendermode InteractiveServer
+@using GeoApp.Core.Coordinates
+@using GeoApp.Core.Hospitals
+@using GeoApp.Core.Routing
+@using Microsoft.AspNetCore.Components.Forms
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject HttpClient Http
+
+<PageTitle>GeoApp · Smart Hospital Finder</PageTitle>
+
+<header class="topbar">
+    <div class="topbar-content">
+        <a class="brand" href="./" aria-label="GeoApp, trang chủ">
+            <span class="brand-mark" aria-hidden="true">△</span>
+            <span>GeoApp</span>
+        </a>
+        <nav aria-label="Điều hướng">
+            <a href="/">Mô phỏng &amp; Benchmark</a>
+            <a href="/map">Bản đồ thực tế</a>
+            <a href="/hospitals" class="nav-active">Tìm bệnh viện</a>
+        </nav>
+    </div>
+</header>
+
+<main>
+    <div class="safety-banner" role="alert">
+        <strong>Lưu ý an toàn y tế:</strong>
+        Nếu đang gặp tình trạng cấp cứu hoặc có dấu hiệu nguy hiểm đến tính mạng, hãy liên hệ cấp cứu <strong>115</strong> tại Việt Nam hoặc đến cơ sở cấp cứu gần nhất ngay. Không chờ ứng dụng hoàn tất việc lọc hoặc tính toán tuyến đường.
+    </div>
+
+    <section aria-labelledby="hospital-finder-title">
+        <div class="section-heading">
+            <div>
+                <h1 id="hospital-finder-title">Smart Hospital Finder</h1>
+                <p>Lọc bệnh viện theo chuyên khoa, phân tích vùng Voronoi Euclid và định tuyến đường giao thông thực tế (Dijkstra / A*).</p>
+            </div>
+        </div>
+
+        <div class="map-workspace">
+            <article class="surface plot-panel" aria-labelledby="hospital-map-title">
+                <div class="plot-header">
+                    <div>
+                        <h2 id="hospital-map-title">Bản đồ tìm kiếm bệnh viện</h2>
+                        <p>
+                            Đang có @_hospitals.Count cơ sở y tế · Vị trí xuất phát: @_userLon.ToString("0.#####"), @_userLat.ToString("0.#####")
+                        </p>
+                    </div>
+                    <div class="map-header-actions">
+                        <FluentButton OnClick="UseBrowserGeolocation" Disabled="@_isBusy">Vị trí hiện tại</FluentButton>
+                        <FluentButton OnClick="FetchOsmHospitalsInViewport" Disabled="@_isBusy">Tải bệnh viện OSM</FluentButton>
+                    </div>
+                </div>
+
+                <div class="layer-controls" role="group" aria-label="Bật tắt lớp bản đồ">
+                    <label class="layer-chip">
+                        <input type="checkbox" checked="@_showHospitals" @onchange="@(e => ToggleLayer("hospitals", e))" />
+                        <span>Hospital Markers</span>
+                    </label>
+                    <label class="layer-chip">
+                        <input type="checkbox" checked="@_showVoronoi" @onchange="@(e => ToggleLayer("voronoi", e))" />
+                        <span class="swatch-voronoi">Voronoi Layer</span>
+                    </label>
+                    <label class="layer-chip">
+                        <input type="checkbox" checked="@_showRoads" @onchange="@(e => ToggleLayer("roads", e))" />
+                        <span>Road Network</span>
+                    </label>
+                    <label class="layer-chip">
+                        <input type="checkbox" checked="@_showRoutes" @onchange="@(e => ToggleLayer("routes", e))" />
+                        <span class="swatch-delaunay">Shortest Path</span>
+                    </label>
+                    <label class="layer-chip">
+                        <input type="checkbox" checked="@_showAltRoutes" @onchange="@(e => ToggleLayer("altRoutes", e))" />
+                        <span>Alternative Routes</span>
+                    </label>
+                </div>
+
+                <div id="@MapElementId" class="map-container" aria-label="Bản đồ tìm bệnh viện"></div>
+
+                <ul class="legend" aria-label="Chú giải">
+                    <li><span class="legend-dot fire"></span>Vị trí của bạn</li>
+                    <li><span class="legend-dot optimal"></span>Tối ưu theo đường đi</li>
+                    <li><span class="legend-dot hull"></span>Gần nhất đường chim bay</li>
+                    <li><span class="legend-dot eligible"></span>Đủ điều kiện</li>
+                    <li><span class="legend-dot muted"></span>Không đạt / Chưa chọn</li>
+                </ul>
+
+                @if (_summary is not null)
+                {
+                    <div class="hospital-results-section">
+                        <div class="comparison-strip">
+                            <div class="compare-card">
+                                <small>Nearest hospital by straight-line distance (Voronoi Euclid)</small>
+                                @if (_summary.NearestStraightLine is { } euclid)
+                                {
+                                    <strong>@euclid.Hospital.Name</strong>
+                                    <span>@FormatDistance(_summary.NearestStraightLineDistanceMeters) (chim bay)</span>
+                                }
+                            </div>
+                            <div class="compare-card optimal">
+                                <small>Bệnh viện tối ưu theo mạng lưới đường (@_algorithm)</small>
+                                @if (_summary.OptimalByRoad is { } roadOpt)
+                                {
+                                    <strong>@roadOpt.Match.Hospital.Name</strong>
+                                    <span>@FormatDistance(roadOpt.RoadDistanceMeters ?? 0) (đường bộ) · @FormatDuration(roadOpt.EstimatedDurationSeconds)</span>
+                                }
+                                else
+                                {
+                                    <strong>Không tìm thấy đường đi</strong>
+                                    <span>Kiểm tra lại vùng đường giao thông</span>
+                                }
+                            </div>
+                        </div>
+
+                        <h3>Top 3 bệnh viện phù hợp nhất</h3>
+                        <ol class="top-results">
+                            @foreach (var item in _summary.TopHospitals)
+                            {
+                                var h = item.Match.Hospital;
+                                <li class="result-card @(item.IsOptimalByRoad ? "is-optimal" : "")">
+                                    <div class="result-header">
+                                        <div>
+                                            <span class="rank-badge">#@item.Rank</span>
+                                            <strong>@h.Name</strong>
+                                            @if (item.IsOptimalByRoad)
+                                            {
+                                                <span class="tag tag-optimal">Tối ưu đường bộ</span>
+                                            }
+                                            @if (item.IsNearestStraightLine)
+                                            {
+                                                <span class="tag tag-euclid">Gần nhất chim bay</span>
+                                            }
+                                        </div>
+                                        <FluentButton OnClick="@(() => FocusHospitalRoute(item))">Xem tuyến đường</FluentButton>
+                                    </div>
+                                    <p class="result-meta">@h.Address @(string.IsNullOrWhiteSpace(h.PhoneNumber) ? "" : $"· ĐT: {h.PhoneNumber}")</p>
+                                    <div class="result-metrics">
+                                        <span>Đường chim bay: <strong>@FormatDistance(item.StraightLineDistanceMeters)</strong></span>
+                                        <span>Đường giao thông: <strong>@(item.RoadDistanceMeters.HasValue ? FormatDistance(item.RoadDistanceMeters.Value) : "Chưa có đường")</strong></span>
+                                        <span>Thời gian ước tính: <strong>@FormatDuration(item.EstimatedDurationSeconds)</strong> @(_summary.HasReliableSpeedData ? "" : "(ước lượng theo loại đường)")</span>
+                                    </div>
+                                    <div class="result-metrics">
+                                        <span>Nguồn: <strong>@h.DataSource</strong></span>
+                                        <span>Trạng thái: <strong>@MedicalSpecialtyCatalog.VerificationLabel(h.VerificationStatus)</strong></span>
+                                        @if (item.DijkstraVisitedNodes.HasValue && item.AStarVisitedNodes.HasValue)
+                                        {
+                                            <span>Dijkstra: @item.DijkstraVisitedNodes nút (@item.DijkstraMs?.ToString("0.1") ms) · A*: @item.AStarVisitedNodes nút (@item.AStarMs?.ToString("0.1") ms)</span>
+                                        }
+                                    </div>
+                                    @if (item.Match.MatchedRequiredSpecialties.Count > 0 || item.Match.UnverifiedSpecialties.Count > 0)
+                                    {
+                                        <p class="result-specs">
+                                            Chuyên khoa phù hợp: @string.Join(", ", item.Match.MatchedRequiredSpecialties.Select(MedicalSpecialtyCatalog.GetDisplayName))
+                                            @if (item.Match.UnverifiedSpecialties.Count > 0)
+                                            {
+                                                <span class="unverified-note"> · Chưa xác minh: @string.Join(", ", item.Match.UnverifiedSpecialties.Select(MedicalSpecialtyCatalog.GetDisplayName))</span>
+                                            }
+                                        </p>
+                                    }
+                                </li>
+                            }
+                        </ol>
+                    </div>
+                }
+            </article>
+
+            <aside class="surface controls map-controls" aria-labelledby="med-req-title">
+                <h2 id="med-req-title">Medical Requirements</h2>
+
+                <div class="control-group">
+                    <span class="field-label">Vị trí xuất phát (click bản đồ hoặc nhập)</span>
+                    <div class="coord-inputs">
+                        <input type="number" step="0.0001" class="text-input" @bind="_userLon" aria-label="Kinh độ" placeholder="Kinh độ" />
+                        <input type="number" step="0.0001" class="text-input" @bind="_userLat" aria-label="Vĩ độ" placeholder="Vĩ độ" />
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <span class="field-label">Chọn chuyên khoa bắt buộc</span>
+                    <div class="specialty-scroll">
+                        @foreach (var group in MedicalSpecialtyCatalog.All.GroupBy(s => s.Category))
+                        {
+                            <div class="specialty-group">
+                                <strong>@MedicalSpecialtyCatalog.CategoryLabel(group.Key)</strong>
+                                @foreach (var spec in group)
+                                {
+                                    <label class="spec-check">
+                                        <input type="checkbox"
+                                               checked="@_selectedSpecialties.Contains(spec.Id)"
+                                               @onchange="@(e => ToggleSpecialty(spec.Id, e))" />
+                                        <span>@spec.Name</span>
+                                    </label>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label class="field-label" for="svc-filter">Dịch vụ y tế cụ thể (tùy chọn)</label>
+                    <input id="svc-filter" class="text-input" type="text" @bind="_serviceFilter" placeholder="VD: Đột quỵ, Thận nhân tạo" />
+
+                    <label class="spec-check">
+                        <input type="checkbox" @bind="_requireEmergency" />
+                        <span>Yêu cầu có khả năng cấp cứu</span>
+                    </label>
+                    <label class="spec-check">
+                        <input type="checkbox" @bind="_includeUnverifiedEmergency" />
+                        <span>Bao gồm cơ sở cấp cứu chưa xác minh</span>
+                    </label>
+                </div>
+
+                <div class="control-group">
+                    <span class="field-label">Kiểu lọc &amp; Định tuyến</span>
+                    <div class="coord-inputs">
+                        <select @bind="_filterMode" aria-label="Kiểu lọc chuyên khoa">
+                            <option value="@SpecialtyFilterMode.And">AND (đủ tất cả)</option>
+                            <option value="@SpecialtyFilterMode.Or">OR (ít nhất 1)</option>
+                        </select>
+                        <select @bind="_criterion" aria-label="Tiêu chí đường đi">
+                            <option value="@RoutingCriterion.ShortestDistance">Ngắn nhất (mét)</option>
+                            <option value="@RoutingCriterion.FastestRoute">Nhanh nhất (ước tính)</option>
+                        </select>
+                    </div>
+                    <div class="coord-inputs">
+                        <select @bind="_algorithm" aria-label="Thuật toán tìm đường">
+                            <option value="Dijkstra">Dijkstra</option>
+                            <option value="A*">A* (Heuristic)</option>
+                        </select>
+                        <label class="spec-check">
+                            <input type="checkbox" @bind="_useOverpassRoad" />
+                            <span>Tải đường OSM thực</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="playback">
+                    <FluentButton Appearance="ButtonAppearance.Primary" OnClick="SearchHospitalsAsync" Disabled="@_isBusy">
+                        @(_isBusy ? "Đang tìm kiếm & tính đường…" : "Tìm bệnh viện tối ưu")
+                    </FluentButton>
+                    <FluentButton OnClick="ClearSelection" Disabled="@_isBusy">Xóa lựa chọn</FluentButton>
+                </div>
+
+                <p class="status" role="status">@_statusMessage</p>
+
+                <div class="control-group">
+                    <span class="field-label">Nhập dữ liệu bệnh viện (CSV)</span>
+                    <label class="file-upload-btn">
+                        <span>Nhập danh sách bệnh viện CSV</span>
+                        <InputFile OnChange="ImportHospitalsCsv" accept=".csv" />
+                    </label>
+                </div>
+            </aside>
+        </div>
+    </section>
+</main>

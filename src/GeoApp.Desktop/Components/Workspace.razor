@@ -1,0 +1,158 @@
+@page "/"
+@rendermode InteractiveServer
+@implements IDisposable
+@inject IJSRuntime JS
+
+<PageTitle>GeoApp · Phòng thí nghiệm hình học</PageTitle>
+
+<header class="topbar">
+    <div class="topbar-content">
+        <a class="brand" href="./" aria-label="GeoApp, trang chủ">
+            <span class="brand-mark" aria-hidden="true">△</span>
+            <span>GeoApp</span>
+        </a>
+        <nav aria-label="Điều hướng">
+            <a href="#simulation">Mô phỏng</a>
+            <a href="#benchmark">Benchmark</a>
+            <a href="/map">Bản đồ thực tế</a>
+            <a href="/hospitals">Tìm bệnh viện</a>
+        </nav>
+    </div>
+</header>
+
+<main>
+    <section id="simulation" aria-labelledby="simulation-title">
+        <div class="section-heading">
+            <div>
+                <h1 id="simulation-title">Phòng thí nghiệm hình học</h1>
+                <p>Khám phá bao lồi, tam giác Delaunay và sơ đồ Voronoi trên cùng một tập điểm.</p>
+            </div>
+        </div>
+
+        <div class="workspace">
+            <article class="surface plot-panel" aria-labelledby="plot-title">
+                <div class="plot-header">
+                    <div>
+                        <h2 id="plot-title">Mặt phẳng tọa độ</h2>
+                        <p>@_simulation.Points.Count điểm <span aria-hidden="true">·</span> Seed @_simulation.Config.RandomSeed</p>
+                    </div>
+                    <FluentButton OnClick="ExportPng" Disabled="@(_simulation.Points.Count == 0)">Xuất PNG</FluentButton>
+                </div>
+                <div class="layer-controls" role="group" aria-label="Lớp hiển thị">
+                    @foreach (var layer in Layers)
+                    {
+                        <FluentButton Appearance="@(_mode == layer.Value ? ButtonAppearance.Primary : ButtonAppearance.Outline)"
+                                      aria-pressed="@(_mode == layer.Value ? "true" : "false")"
+                                      OnClick="@(() => _mode = layer.Value)">@layer.Name</FluentButton>
+                    }
+                </div>
+                <div class="plot-frame">
+                    <GeometryPlot @ref="_plot" Simulation="_simulation" Mode="@_mode" />
+                    @if (_simulation.Points.Count == 0)
+                    {
+                        <p class="plot-empty">Chọn bộ dữ liệu để hiển thị tập điểm.</p>
+                    }
+                </div>
+                <ul class="legend" aria-label="Chú giải">
+                    <li><span class="legend-point"></span>Điểm</li>
+                    @foreach (var layer in Layers.Skip(2).Where(layer => _mode == "all" || _mode == layer.Value))
+                    {
+                        <li><span class="legend-line @layer.Value"></span>@layer.Name</li>
+                    }
+                </ul>
+            </article>
+
+            <aside class="surface controls" aria-labelledby="controls-title">
+                <h2 id="controls-title">Điều khiển mô phỏng</h2>
+                <label class="field-label" for="preset">Bộ dữ liệu</label>
+                <select id="preset" value="@_preset" @onchange="ChangePreset" disabled="@(_presetPaths.Length == 0)">
+                    @foreach (var path in _presetPaths)
+                    {
+                        var name = System.IO.Path.GetFileNameWithoutExtension(path);
+                        <option value="@name">@PresetLabel(name)</option>
+                    }
+                </select>
+
+                <div class="playback">
+                    <FluentButton Appearance="ButtonAppearance.Primary" OnClick="TogglePlayback"
+                                  Disabled="@(_simulation.Points.Count < 3)">
+                        @(_playback is null ? "Chạy mô phỏng" : "Tạm dừng")
+                    </FluentButton>
+                    <div class="playback-secondary">
+                        <FluentButton OnClick="Step" Disabled="@(_simulation.Points.Count < 3)">Từng bước</FluentButton>
+                        <FluentButton OnClick="Reset" Disabled="@(_simulation.CurrentStep == 0 && _playback is null)">Đặt lại</FluentButton>
+                    </div>
+                </div>
+
+                <div class="speed">
+                    <div class="speed-label">
+                        <label for="interval">Khoảng nghỉ giữa các bước</label>
+                        <output for="interval">@_interval ms</output>
+                    </div>
+                    <input type="range" id="interval" min="20" max="2000" step="20" @bind="_interval" @bind:event="oninput" />
+                </div>
+
+                <div class="progress-heading">
+                    <h3>Tiến trình</h3>
+                    <span>@_simulation.CurrentStep/@SimulationController.TotalSteps</span>
+                </div>
+                <div class="progress-track" aria-hidden="true">
+                    <span style="width: @(_simulation.CurrentStep * 25)%"></span>
+                </div>
+                <ol class="stages">
+                    @for (var index = 0; index < Stages.Length; index++)
+                    {
+                        var step = index + 1;
+                        var state = _stepErrors.ContainsKey(step) ? "error" : _simulation.CurrentStep >= step ? "done" : "";
+                        <li class="@state" aria-current="@(step == _simulation.CurrentStep ? "step" : null)">
+                            <span class="stage-index">@step</span>
+                            <div>
+                                <strong>@Stages[index]</strong>
+                                @if (_stepErrors.TryGetValue(step, out var error))
+                                {
+                                    <small>@error</small>
+                                }
+                                else if (_simulation.CurrentStep >= step)
+                                {
+                                    <small>@StageResult(step)</small>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ol>
+                <p class="status" role="status">@SimulationStatus</p>
+            </aside>
+        </div>
+    </section>
+
+    <section id="benchmark" class="surface benchmark" aria-labelledby="benchmark-title">
+        <div class="benchmark-header">
+            <div>
+                <h2 id="benchmark-title">Benchmark thuật toán</h2>
+                <p>So sánh thời gian chạy và số phần tử kết quả trên từng bộ dữ liệu.</p>
+            </div>
+            <div class="benchmark-actions">
+                <FluentButton Appearance="ButtonAppearance.Primary" OnClick="Benchmark"
+                              Disabled="@(_benchmarkRunning || _presetPaths.Length == 0)">
+                    @(_benchmarkRunning ? "Đang đo…" : "Chạy benchmark")
+                </FluentButton>
+                <FluentButton OnClick="ExportCsv" Disabled="@(_records.Count == 0 || _benchmarkRunning)">Xuất CSV</FluentButton>
+                <FluentButton OnClick="ExportJson" Disabled="@(_records.Count == 0 || _benchmarkRunning)">Xuất JSON</FluentButton>
+            </div>
+        </div>
+        <p class="status" role="status">@_benchmarkStatus</p>
+        @if (_records.Count > 0)
+        {
+            <BenchmarkResults Records="_records" />
+        }
+        @if (_benchmarkErrors.Count > 0)
+        {
+            <ul class="benchmark-errors">
+                @foreach (var error in _benchmarkErrors)
+                {
+                    <li>@error</li>
+                }
+            </ul>
+        }
+    </section>
+</main>
