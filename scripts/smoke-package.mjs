@@ -8,18 +8,23 @@ import { setTimeout as delay } from 'node:timers/promises';
 const executable = resolve(process.argv[2]);
 const profile = await mkdtemp(join(tmpdir(), 'geoapp-smoke-'));
 const args = ['--headless', '--remote-debugging-port=0', '--user-data-dir=' + profile];
-if (process.platform === 'linux') args.push('--ozone-platform=headless');
-const child = spawn(executable, args, { stdio: 'ignore', windowsHide: true });
+if (process.platform === 'linux') {
+  args.push('--ozone-platform=headless');
+  if (process.env.GITHUB_ACTIONS === 'true') args.push('--no-sandbox');
+}
+const child = spawn(executable, args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
 const closed = new Promise(resolveClosed => child.once('close', resolveClosed));
 let spawnError;
+let diagnostics = '';
 child.on('error', error => { spawnError = error; });
+child.stderr.setEncoding('utf8').on('data', chunk => { diagnostics = (diagnostics + chunk).slice(-5000); });
 let socket;
 
 async function waitFor(probe) {
   const limit = Date.now() + 24_000;
   while (Date.now() < limit) {
     if (spawnError) throw spawnError;
-    if (child.exitCode !== null) throw new Error('GeoApp closed before the smoke test completed.');
+    if (child.exitCode !== null || child.signalCode !== null) throw new Error('GeoApp closed before the smoke test completed.');
     const value = await probe();
     if (value) return value;
     await delay(100);
@@ -90,6 +95,9 @@ try {
   await evaluate('location.hash = "#/flatten"');
   await waitFor(() => evaluate('Boolean(document.querySelector(\'canvas[aria-label="Trang đã làm phẳng"]\'))'));
   console.log('Packaged GeoApp opened the maps, 58 hospital locations, mosaic and page flattening.');
+} catch (error) {
+  if (diagnostics) console.error(diagnostics);
+  throw error;
 } finally {
   socket?.close();
   child.kill();
