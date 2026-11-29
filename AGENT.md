@@ -9,9 +9,7 @@ GeoApp là dự án học thuật của Nhóm 02 về bao lồi, Delaunay và Vo
 - `MosaicStudio.jsx` phụ trách màn hình Tranh Delaunay. `mosaic.js` tìm cạnh, góc và dựng tranh trong `mosaic.worker.js` để giữ giao diện phản hồi khi xử lý ảnh.
 - `StationPlanner.jsx` và `stationCoverage.js` phụ trách đề xuất vị trí trạm bằng Voronoi trong một ranh giới. `PackingStudio.jsx` và `packing.js` phụ trách tách nền, bao lồi và khung xoay. Hai demo ảnh dùng chung `localImage.js` để đọc ảnh cục bộ.
 - `electron/main.cjs` mở cửa sổ và phục vụ bản build do Vite tạo. `electron/package.mjs` đóng gói bản Windows portable.
-- `src/GeoApp.Core.TV1/` chứa bao lồi và Delaunay. `src/GeoApp.Core.TV2/` chứa Voronoi. Các mô hình và interface dùng chung nằm trong `src/GeoApp.Core/`.
-- `src/GeoApp.IO/` đọc dữ liệu. `src/GeoApp.UI/` là CLI. `src/GeoApp.Desktop/` là ứng dụng Blazor.
-- Test JavaScript nằm trong `electron/renderer/tests/`. Test xUnit nằm trong `tests/GeoApp.Core.Tests/`.
+- Kiểm thử JavaScript nằm trong `electron/renderer/tests/`.
 
 ## Khi sửa thuật toán hoặc demo
 
@@ -41,8 +39,6 @@ Tham khảo Raycast cho thao tác bàn phím và trạng thái đang chọn. Tha
 npm ci
 npm test
 npm run build
-dotnet build GeoApp.slnx
-dotnet test tests/GeoApp.Core.Tests/GeoApp.Core.Tests.csproj
 ```
 
 Với thay đổi giao diện bản đồ, chạy thử đúng màn hình bị ảnh hưởng và kiểm tra nền lưới ngoại tuyến. Đối chiếu cấu hình build và đóng gói Windows tại [workflow CI](.github/workflows/ci.yml).

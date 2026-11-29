@@ -69,32 +69,22 @@ Mở **So sánh kéo** và kéo vạch ngay trên ảnh để đối chiếu ả
 
 Mở **Phòng thuật toán** (`#/simulation`) để xem các bước dựng bao lồi, phép thử đường tròn ngoại tiếp của Bowyer–Watson và cách xây dựng Voronoi bằng đối ngẫu Delaunay hoặc cắt nửa mặt phẳng. Dùng **Lùi**, **Tiếp** hoặc thanh thời gian để xem lại từng bước. Chế độ **Tổng quan kết quả** cho phép bật các lớp hình học trên cùng đồ thị và xuất PNG.
 
-Benchmark Electron chạy trong Web Worker, đo bốn thuật toán trên sáu bộ dữ liệu và hỗ trợ xuất CSV/JSON. Trong CLI, mục `6` chạy benchmark theo preset trong `data/Presets/` và ghi `benchmark_summary.csv` cùng `benchmark_summary.json` vào `data/outputs/`. Kết quả CLI ghi trạng thái `completed`, `failed` hoặc `skipped` cho từng phép đo.
+Benchmark Electron chạy trong Web Worker, đo bốn thuật toán trên sáu bộ dữ liệu và hỗ trợ xuất CSV/JSON.
 
-## Chạy CLI và giao diện Blazor
-
-Cần .NET SDK 10. Với Blazor, mở địa chỉ máy chủ in ra khi khởi động.
-
-```sh
-dotnet run --project src/GeoApp.UI
-dotnet run --project src/GeoApp.Desktop
-```
+## Cấu trúc mã nguồn
 
 | Thư mục | Vai trò |
 | --- | --- |
-| `electron/`, `electron/renderer/` | Cửa sổ Electron và giao diện React cho mô phỏng, bản đồ, định tuyến và tranh Delaunay |
-| `src/GeoApp.Core.TV1/` | Bao lồi Graham Scan và Monotone Chain, Delaunay Bowyer–Watson |
-| `src/GeoApp.Core.TV2/` | Voronoi đối ngẫu Delaunay và Voronoi cắt nửa mặt phẳng |
-| `src/GeoApp.Core/`, `src/GeoApp.IO/` | Mô hình, hình học, phép chiếu tọa độ, định tuyến và nhập liệu |
-| `src/GeoApp.UI/`, `src/GeoApp.Desktop/` | CLI và giao diện ASP.NET Core Blazor |
+| `electron/` | Tiến trình chính, cầu nối giao diện và đóng gói Electron |
+| `electron/renderer/` | Giao diện React, thuật toán JavaScript và các demo |
+| `electron/renderer/tests/` | Kiểm thử JavaScript |
+| `data/hospitals/`, `data/roads/` | Dữ liệu bệnh viện và mạng đường Hà Nội dùng ngoại tuyến |
 
 ## Kiểm thử và build
 
 ```sh
 npm test
 npm run build
-dotnet build GeoApp.slnx
-dotnet test tests/GeoApp.Core.Tests/GeoApp.Core.Tests.csproj
 ```
 
 Vite build giao diện Electron vào `dist/`. Xem thêm [cơ sở toán học](docs/bao-cao-co-so-toan-hoc.md), [tài liệu dự án](docs/README.md) và [hướng dẫn làm việc với kho mã](AGENT.md).

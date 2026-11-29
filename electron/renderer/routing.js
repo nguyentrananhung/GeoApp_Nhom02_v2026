@@ -1,4 +1,4 @@
-// Đồ thị đường đi + Dijkstra/A*, tương đương GeoApp.Core.Routing và OsmRoadNetworkLoader (phần ngoại tuyến).
+// Dựng đồ thị đường đi và tìm tuyến bằng Dijkstra hoặc A*.
 import { distanceMeters } from './utm.js';
 
 export const ROAD_SPEED_MPS = {

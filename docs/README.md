@@ -1,6 +1,12 @@
 # docs/ — Tài liệu kỹ thuật GeoApp Nhóm 02 v2026
 
-## Sơ đồ UML (Mermaid — xem bằng VS Code preview hoặc https://mermaid.live)
+Hướng dẫn chạy, đóng gói và kiểm thử Electron nằm trong [README của dự án](../README.md). [Kịch bản video demo](video-demo-script.md) dùng ứng dụng Electron.
+
+## Tài liệu học thuật của bản .NET cũ
+
+Các sơ đồ, số liệu kiểm thử và slide dưới đây được giữ để tham khảo lịch sử dự án.
+
+### Sơ đồ UML (Mermaid — xem bằng VS Code preview hoặc https://mermaid.live)
 
 | File | Nội dung |
 | --- | --- |
@@ -10,7 +16,7 @@
 | `uml/activity-benchmark.mmd` | **Activity Diagram** luồng chạy Benchmark 6 preset bất đồng bộ, xuất kết quả |
 | `uml/activity-step-forward.mmd` | **Activity Diagram** từng bước StepForward (1 Hull → 2 Delaunay → 3 Voronoi-A → 4 Voronoi-B) |
 
-## Báo cáo
+### Báo cáo
 
 | File | Nội dung |
 | --- | --- |
@@ -18,11 +24,8 @@
 | `phan-cong-cong-viec.md` | Phân công TV1 (Đức Anh) — TV2 (An Hưng), ranh giới giao tiếp TV1↔TV2 qua Interface + DTO |
 | `bao-cao-kiem-thu.md` | Báo cáo kiểm thử: 40/40 test PASS, kiểm thử tay Desktop, clean-room |
 
-## Slide & video demo
+### Slide
 
 | File | Nội dung |
 | --- | --- |
 | `slides/de-cuong-slide-bao-ve.md` | Đề cương 12 slide báo vệ (kiến trúc, cơ sở lý thuyết, demo, kết quả) |
-| `video-demo-script.md` | Kịch bản video demo 3–5 phút theo phân cảnh + checklist quay video |
-
-File video kết quả (`demo-video.mp4`) bổ sung vào `docs/` khi hoàn thiện quay.

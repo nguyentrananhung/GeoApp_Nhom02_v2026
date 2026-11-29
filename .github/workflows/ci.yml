@@ -33,19 +33,3 @@ jobs:
           name: GeoApp-Windows-x64
           path: out/GeoApp-win32-x64
           if-no-files-found: error
-
-  dotnet:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-      - run: dotnet restore GeoApp.slnx
-      - run: dotnet build GeoApp.slnx --no-restore --configuration Release
-      - run: dotnet test GeoApp.slnx --no-build --configuration Release
-      - name: Verify CLI benchmark exports
-        run: |
-          printf '6\n0\n' | dotnet run --project src/GeoApp.UI --no-build --configuration Release
-          test -s data/outputs/benchmark_summary.csv
-          test -s data/outputs/benchmark_summary.json

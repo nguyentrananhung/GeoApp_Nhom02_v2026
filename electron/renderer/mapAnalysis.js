@@ -1,4 +1,4 @@
-// Phân tích không gian địa lý WGS84: hull / Delaunay / Voronoi nửa mặt phẳng trên mặt phẳng UTM (tương đương GeoSpatialAnalysisService).
+// Tính bao lồi, Delaunay và Voronoi cho điểm WGS84 trên mặt phẳng UTM.
 import { Delaunay } from 'd3-delaunay';
 import { UtmConverter, distanceMeters } from './utm.js';
 import { hullOf, clipCell } from './geometry.js';

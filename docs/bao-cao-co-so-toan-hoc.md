@@ -1,5 +1,7 @@
 # Báo cáo cơ sở toán học & giải thuật — GeoApp Nhóm 02 v2026
 
+Các ví dụ triển khai và số đo trong báo cáo lấy từ bản .NET ban đầu. Mở **Phòng thuật toán** trong [GeoApp Electron](../README.md#chạy-electron) để chạy benchmark hiện hành.
+
 Đề tài: **Hình học giải tích** — Bao lồi (Convex Hull), Tam giác hóa Delaunay, Sơ đồ Voronoi.
 Hai phân hệ liên kết: **TV1 (Đức Anh)** tính Hull + Delaunay và xuất DTO; **TV2 (An Hưng)** nhận DTO Delaunay để tính 2 thuật toán Voronoi.
 

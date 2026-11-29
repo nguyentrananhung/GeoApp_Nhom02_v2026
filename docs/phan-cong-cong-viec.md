@@ -1,5 +1,7 @@
 # Phân công công việc — Nhóm 02 (GeoApp_Nhom02_v2026)
 
+Tài liệu này ghi lại phân công của bản .NET ban đầu. Xem [cấu trúc mã Electron](../README.md#cấu-trúc-mã-nguồn) để biết vị trí mã hiện hành.
+
 | Thành viên | Vai trò | Phụ trách chính |
 | --- | --- | --- |
 | **TV1 — Đức Anh** | Phân hệ TV1 | Convex Hull 2 thuật toán (`GrahamScanSolver`, `MonotoneChainSolver`), Delaunay Bowyer–Watson (`DelaunaySolver`) xuất DTO `DelaunayTriangulation`; 2 Unit Test có Mock/Stub phân hệ mình |

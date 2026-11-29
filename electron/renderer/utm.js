@@ -1,4 +1,4 @@
-// Bộ chuyển đổi WGS84 (lon/lat) <-> UTM (mét), tương đương GeoApp.Core UtmCoordinateConverter.
+// Chuyển đổi tọa độ WGS84 (kinh độ, vĩ độ) và UTM (mét).
 const A = 6378137.0;
 const F = 1.0 / 298.257223563;
 const E2 = F * (2.0 - F);

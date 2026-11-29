@@ -1,5 +1,7 @@
 # Báo cáo kiểm thử — GeoApp Nhóm 02 v2026
 
+Báo cáo này ghi lại kết quả kiểm thử của bản .NET cũ. Xem lệnh kiểm thử hiện hành trong [README của Electron](../README.md#kiểm-thử-và-build).
+
 ## 1. Unit / Integration test (headless, không cần UI)
 
 Lệnh: `dotnet test GeoApp.slnx`

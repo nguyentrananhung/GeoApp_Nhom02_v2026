@@ -1,4 +1,4 @@
-// Danh mục chuyên khoa + lọc bệnh viện + điều phối Smart Hospital Finder (tương đương GeoApp.Core.Hospitals + HospitalFinderService).
+// Danh mục chuyên khoa, lọc bệnh viện và tìm tuyến.
 import { UtmConverter, distanceMeters } from './utm.js';
 import { hullOf, clipCell } from './geometry.js';
 import { buildFallbackGrid, buildOsmRoadGraph, fetchOverpassRoads, dijkstraToTargets, aStar, ROAD_SPEED_MPS } from './routing.js';
