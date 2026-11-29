@@ -80,3 +80,163 @@ tbody th { font-weight: 600; }
 @media (max-width: 600px) {
   .trace-comparison { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* --- Bản đồ Leaflet & trang phân tích không gian --- */
+.leaflet-map { height: 480px; border-radius: 12px; border: 1px solid #d5e0f0; z-index: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; padding: 10px 0 0; margin: 10px 0 0; font-size: .88rem; }
+.legend .ms-Checkbox { margin: 0; }
+.text-input { width: 100%; padding: 6px 10px; border: 1px solid #c3d2e8; border-radius: 8px; font: inherit; margin-bottom: 10px; }
+.specialty-list { border: 1px solid #d5e0f0; border-radius: 10px; padding: 8px 12px; margin: 0 0 12px; max-height: 180px; overflow: auto; display: grid; gap: 2px; }
+.specialty-list legend { font-size: .85rem; padding: 0 6px; }
+.result-summary { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 14px 0; font-size: .92rem; }
+.result-summary dt { color: #4a5f80; }
+.result-summary dd { margin: 0; font-variant-numeric: tabular-nums; }
+.hospital-table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: .9rem; }
+.hospital-table th, .hospital-table td { padding: 6px 10px; border-bottom: 1px solid #e2eaf6; text-align: left; }
+.hospital-table thead { background: #edf3fb; }
+.controls .ms-Checkbox { display: flex; margin: 4px 0; }
+.controls label { display: block; margin: 10px 0 4px; font-size: .9rem; }
+
+/* Spatial workspace */
+:root {
+  --geo-background: #f4f6f2;
+  --geo-surface: #fff;
+  --geo-ink: #162a28;
+  --geo-secondary: #536661;
+  --geo-border: #d9e4de;
+  --geo-accent: #0d6458;
+  --geo-tint: #e4f1eb;
+}
+#root > div { background: var(--geo-background); color: var(--geo-ink); }
+.topbar { border-color: var(--geo-border); }
+.topbar-inner { justify-content: flex-start; min-height: 64px; gap: clamp(20px, 5vw, 64px); }
+.brand span { background: var(--geo-accent); font-size: 21px; }
+.topbar nav { align-self: stretch; gap: 26px; }
+.topbar nav a {
+  display: flex;
+  align-items: center;
+  border-bottom: 2px solid transparent;
+  padding-top: 2px;
+  white-space: nowrap;
+  color: var(--geo-secondary);
+}
+.topbar nav a:hover { color: var(--geo-accent); text-decoration: none; }
+.topbar nav a[aria-current] { border-color: var(--geo-accent); color: var(--geo-accent); }
+.spatial-shell { max-width: 1680px; padding-top: clamp(18px, 3.3vh, 38px); padding-bottom: 18px; }
+.spatial-page { color: var(--geo-ink); }
+.spatial-page p { color: var(--geo-secondary); }
+.spatial-heading { display: flex; justify-content: space-between; gap: 16px; align-items: flex-end; margin-bottom: 21px; }
+.spatial-heading h1 { font-size: clamp(1.65rem, 3.5vw, 2.6rem); text-wrap: balance; }
+.spatial-heading p { margin-top: 6px; font-size: .91rem; }
+.spatial-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.spatial-page button, .spatial-page select { font-family: inherit; }
+.spatial-page button { cursor: pointer; }
+.spatial-page button:disabled { opacity: .52; cursor: default; }
+.spatial-page button:focus-visible, .spatial-page select:focus-visible {
+  outline: 2px solid var(--geo-accent);
+  outline-offset: 2px;
+}
+.geo-button {
+  padding: 8px 13px;
+  border: 1px solid var(--geo-border);
+  background: var(--geo-surface);
+  color: var(--geo-ink);
+  border-radius: 7px;
+  white-space: nowrap;
+  font-size: .86rem;
+  font-weight: 650;
+  min-height: 38px;
+  transition: background-color .15s, border-color .15s;
+}
+.geo-button:hover:not(:disabled) { border-color: #83ad9f; background: #f3f9f5; }
+.geo-button:active:not(:disabled) { background: var(--geo-tint); }
+.geo-primary { background: var(--geo-accent); color: #fff; border-color: var(--geo-accent); width: 100%; }
+.geo-primary:hover:not(:disabled), .geo-primary:active:not(:disabled) { background: #094b42; border-color: #094b42; }
+.spatial-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(286px, 322px); gap: 18px; align-items: start; }
+.map-card, .spatial-inspector {
+  min-width: 0;
+  border: 1px solid var(--geo-border);
+  border-radius: 12px;
+  background: var(--geo-surface);
+  box-shadow: 0 5px 22px #22382c09;
+}
+.map-card { overflow: hidden; }
+.map-toolbar { padding: 9px 11px; display: flex; gap: 8px 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.map-tools, .map-layers { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+.map-tools button, .map-layers button, .text-action {
+  background: transparent;
+  color: var(--geo-secondary);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  min-height: 32px;
+  padding: 5px 9px;
+  font-size: .81rem;
+  font-weight: 650;
+  transition: background-color .15s;
+}
+.map-tools button:hover:not(:disabled), .map-layers button:hover, .text-action:hover { background: #eef5f0; color: var(--geo-accent); }
+.map-tools button[aria-pressed="true"] { background: var(--geo-tint); color: var(--geo-accent); }
+.spatial-map { position: relative; border-block: 1px solid var(--geo-border); }
+.spatial-map .leaflet-map {
+  height: clamp(400px, 64vh, 735px);
+  border: none;
+  border-radius: 0;
+  background-color: #edf3ec;
+  background-image: linear-gradient(#ccd9cf 1px, transparent 1px), linear-gradient(90deg, #ccd9cf 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.spatial-map .leaflet-tile-pane { filter: saturate(.61) contrast(.96); }
+.hospital-map .leaflet-map { height: clamp(350px, 54vh, 600px); }
+#hospital-page .legend { background: var(--geo-surface); color: var(--geo-ink); margin-top: 0; padding: 8px 12px; }
+.spatial-map.mode-add .leaflet-container, .spatial-map.mode-area .leaflet-container { cursor: crosshair; }
+.spatial-map .leaflet-control-zoom a { color: var(--geo-ink); }
+.spatial-map .leaflet-container:focus-visible { outline: 2px solid var(--geo-accent); outline-offset: -2px; }
+.map-message { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 88%; font-size: .79rem; background: #fff; border: 1px solid var(--geo-border); border-radius: 8px; padding: 7px 10px; pointer-events: none; }
+.map-layers { padding: 8px 11px; }
+.map-layers button { display: inline-flex; align-items: center; gap: 7px; }
+.map-layers button[aria-pressed="true"] { background: #f4f8f5; border-color: var(--geo-border); color: var(--geo-ink); }
+.map-layers i { width: 8px; height: 8px; border-radius: 50%; opacity: .42; }
+.map-layers [aria-pressed="true"] i { opacity: 1; }
+.inspector-tabs { display: grid; grid-template-columns: 1fr 1fr; padding: 6px; gap: 5px; border-bottom: 1px solid var(--geo-border); }
+.inspector-tabs button { min-height: 37px; border: 0; border-radius: 7px; background: transparent; color: var(--geo-secondary); font-size: .87rem; font-weight: 680; }
+.inspector-tabs button:hover, .inspector-tabs button[aria-pressed="true"] { background: var(--geo-tint); color: var(--geo-accent); }
+.inspector-tabs span { padding-left: 4px; font-size: .77rem; font-variant-numeric: tabular-nums; }
+.inspector-body { padding: 15px 15px 10px; }
+.inspector-body h2 { margin-bottom: 10px; font-size: 1rem; letter-spacing: -.015em; }
+.scenario-list { display: grid; gap: 5px; }
+.scenario-list button { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--geo-border); border-radius: 7px; background: #fff; min-height: 39px; padding: 7px 8px; gap: 5px; text-align: left; color: var(--geo-ink); font-weight: 650; font-size: .81rem; }
+.scenario-list button small { color: var(--geo-secondary); font-weight: 550; font-size: .72rem; white-space: nowrap; }
+.scenario-list button[aria-pressed="true"], .scenario-list button:hover { background: var(--geo-tint); border-color: #b6d6ca; }
+.scenario-description { margin-top: 11px; font-size: .83rem; line-height: 1.46; }
+.scenario-example { margin-top: 5px; font-size: .74rem; }
+.sample-button { margin-top: 11px; width: 100%; }
+.area-actions { display: flex; justify-content: space-between; gap: 3px; margin: 6px -5px; }
+.text-action { color: var(--geo-accent); padding-inline: 5px; }
+.spatial-metrics { display: grid; grid-template-columns: .86fr .8fr 1.3fr; gap: 6px; }
+.spatial-metrics div { display: grid; gap: 3px; padding: 8px 6px; border-top: 1px solid var(--geo-border); min-width: 0; }
+.spatial-metrics span { font-size: .7rem; color: var(--geo-secondary); }
+.spatial-metrics strong { font-size: .9rem; font-variant-numeric: tabular-nums; }
+.spatial-note { font-size: .77rem; margin-top: 8px; }
+.inspector-footer { padding: 10px 15px 12px; }
+.inspector-footer p { margin-top: 7px; min-height: 2.35em; font-size: .76rem; }
+.dataset-source { font-size: .8rem; overflow-wrap: anywhere; margin-bottom: 12px; }
+.inspector-body select { margin-block: 5px 9px; color: var(--geo-ink); border: 1px solid var(--geo-border); border-radius: 6px; background: white; min-height: 35px; padding-inline: 6px; width: 100%; }
+.data-points { list-style: none; margin: 0; padding: 0; max-height: 290px; overflow-y: auto; }
+.data-points li { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--geo-border); }
+.point-focus { background: transparent; border: 0; display: grid; gap: 2px; min-height: 43px; min-width: 0; text-align: left; color: var(--geo-ink); padding: 6px 4px; }
+.point-focus strong { overflow-wrap: anywhere; font-size: .8rem; }
+.point-focus:hover { color: var(--geo-accent); }
+.point-focus small { color: var(--geo-secondary); font-variant-numeric: tabular-nums; }
+.spatial-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding: 10px 2px 0; font-size: .73rem; color: var(--geo-secondary); font-variant-numeric: tabular-nums; }
+@media (max-width: 860px) {
+  .spatial-grid { grid-template-columns: minmax(0, 1fr); }
+  .spatial-map .leaflet-map { height: clamp(330px, 57vh, 520px); }
+}
+@media (max-width: 560px) {
+  .topbar-inner { gap: 18px; }
+  .topbar nav { flex-wrap: wrap; gap: 0 12px; padding-block: 5px; font-size: .74rem; }
+  .topbar nav a { min-height: 26px; }
+  .brand { font-size: 1rem; }
+  .brand span { width: 27px; height: 27px; }
+  .spatial-heading { align-items: flex-start; flex-direction: column; }
+}

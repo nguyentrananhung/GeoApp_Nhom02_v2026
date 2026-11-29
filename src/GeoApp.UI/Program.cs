@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using GeoApp.Core.Exceptions;
 using GeoApp.Core.Geometry;
 using GeoApp.Core.Interfaces;
@@ -19,10 +20,9 @@ internal static class Program
     private static readonly List<ISolver> _tv1Solvers = new()
     {
         new GrahamScanSolver(),
-        new MonotoneChainSolver(),
-        new DelaunaySolver()
+        new MonotoneChainSolver()
     };
-    private static readonly ITriangulationSolver _triangulation = new DelaunaySolver();
+    private static readonly DelaunaySolver _triangulation = new();
 
     // TV2: 2 thuật toán Voronoi nhận DTO từ TV1
     private static readonly List<IVoronoiSolver> _tv2Solvers = new()
@@ -105,7 +105,7 @@ internal static class Program
         try
         {
             EnsurePoints();
-            foreach (var solver in _tv1Solvers)
+            foreach (var solver in _tv1Solvers.Append(_triangulation))
             {
                 var result = solver.Solve(_points, _config);
                 Console.WriteLine($"[TV1][{result.SolverName}] {result.Geometry.Count} phần tử, {result.ElapsedMs:0.###} ms, {result.Iterations} vòng lặp.");
@@ -157,32 +157,61 @@ internal static class Program
         var cases = new List<(string, IReadOnlyList<Point2D>, ExperimentConfig)>();
         foreach (var file in Directory.GetFiles(presetDir, "*.json").OrderBy(f => f))
         {
-            var cfg = ConfigLoader.Load(file);
-            cases.Add((cfg.ExperimentName, new PointGenerator(cfg).Load(), cfg));
+            try
+            {
+                var cfg = ConfigLoader.Load(file);
+                cases.Add((cfg.ExperimentName, new PointGenerator(cfg).Load(), cfg));
+            }
+            catch (Exception ex) when (ex is GeometryException or IOException or UnauthorizedAccessException)
+            {
+                Console.WriteLine($"Bỏ qua preset {Path.GetFileName(file)}. {ex.Message}");
+            }
         }
 
         var runner = new BenchmarkRunner(_tv1Solvers, _triangulation, _tv2Solvers);
-        List<BenchmarkRecord> records;
+        var records = runner.Run(cases, continueOnGeometryError: true);
+        var rows = records.Select(record =>
+        {
+            bool completed = record.Status == BenchmarkStatus.Completed;
+            return new
+            {
+                record.PresetName,
+                record.PointCountN,
+                record.SolverName,
+                record.Member,
+                ElapsedMs = completed ? (double?)record.ElapsedMs : null,
+                ElementCount = completed ? (int?)record.ElementCount : null,
+                Iterations = completed ? (int?)record.Iterations : null,
+                Status = record.Status.ToString().ToLowerInvariant(),
+                record.Message
+            };
+        }).ToList();
+
+        static string QuoteCsv(string? value) => "\"" + (value ?? "").Replace("\"", "\"\"") + "\"";
+
+        string outDir = Path.Combine("data", "outputs");
+        string csvPath = Path.Combine(outDir, "benchmark_summary.csv");
+        string jsonPath = Path.Combine(outDir, "benchmark_summary.json");
         try
         {
-            records = runner.Run(cases);
+            Directory.CreateDirectory(outDir);
+            using (var writer = new StreamWriter(csvPath))
+            {
+                writer.WriteLine("preset,N,solver,member,elapsed_ms,elements,iterations,status,message");
+                foreach (var row in rows)
+                    writer.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                        $"{QuoteCsv(row.PresetName)},{row.PointCountN},{QuoteCsv(row.SolverName)},{QuoteCsv(row.Member)},{row.ElapsedMs:0.###},{row.ElementCount},{row.Iterations},{row.Status},{QuoteCsv(row.Message)}"));
+            }
+
+            File.WriteAllText(jsonPath, JsonSerializer.Serialize(rows, new JsonSerializerOptions { WriteIndented = true }));
         }
-        catch (GeometryException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Console.WriteLine($"Lỗi benchmark (dữ liệu suy biến): {ex.Message}");
+            Console.WriteLine($"Lỗi xuất benchmark. {ex.Message}");
             return;
         }
 
-        string outDir = Path.Combine("data", "outputs");
-        Directory.CreateDirectory(outDir);
-        string csvPath = Path.Combine(outDir, "benchmark_summary.csv");
-        using (var writer = new StreamWriter(csvPath))
-        {
-            writer.WriteLine("preset,N,solver,member,elapsed_ms,elements,iterations");
-            foreach (var r in records)
-                writer.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                    $"{r.PresetName},{r.PointCountN},{r.SolverName},{r.Member},{r.ElapsedMs:0.###},{r.ElementCount},{r.Iterations}"));
-        }
-        Console.WriteLine($"Đã xuất {records.Count} dòng benchmark ra {csvPath}");
+        int completedCount = records.Count(record => record.Status == BenchmarkStatus.Completed);
+        Console.WriteLine($"Đã xuất {records.Count} dòng benchmark ({completedCount} phép đo thành công) ra {csvPath} và {jsonPath}.");
     }
 }

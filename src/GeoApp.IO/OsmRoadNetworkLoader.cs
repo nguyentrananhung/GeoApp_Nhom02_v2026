@@ -18,10 +18,11 @@ public static class OsmRoadNetworkLoader
         CancellationToken cancellationToken = default)
     {
         string query = string.Create(CultureInfo.InvariantCulture,
-            $"[out:json][timeout:20];(way[\"highway\"~\"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$\"]({area.MinLatitude:0.#####},{area.MinLongitude:0.#####},{area.MaxLatitude:0.#####},{area.MaxLongitude:0.#####}););(._;>;);out body;");
+            $"[out:json][timeout:25];way[\"highway\"~\"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$\"]({area.MinLatitude:0.#####},{area.MinLongitude:0.#####},{area.MaxLatitude:0.#####},{area.MaxLongitude:0.#####});out body;>;out skel qt;");
 
         string[] endpoints =
         [
+            "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
             "https://overpass-api.de/api/interpreter",
             "https://overpass.kumi.systems/api/interpreter"
         ];
@@ -32,11 +33,11 @@ public static class OsmRoadNetworkLoader
             try
             {
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                cts.CancelAfter(TimeSpan.FromSeconds(8));
+                cts.CancelAfter(TimeSpan.FromSeconds(25));
 
                 using var req = new HttpRequestMessage(HttpMethod.Post, endpoint);
                 req.Headers.UserAgent.ParseAdd("GeoApp-StudentProject/1.0");
-                req.Headers.Accept.ParseAdd("application/json");
+                req.Headers.Accept.ParseAdd("*/*");
                 req.Content = new FormUrlEncodedContent([new KeyValuePair<string, string>("data", query)]);
 
                 using var response = await httpClient.SendAsync(req, cts.Token);
@@ -56,11 +57,23 @@ public static class OsmRoadNetworkLoader
         throw lastEx ?? new HttpRequestException("Không thể kết nối tới Overpass API.");
     }
 
-    public static RoadGraph ParseOverpassJson(string json, ICoordinateConverter converter)
+    public static RoadGraph LoadFromOverpassJsonFile(
+        string filePath,
+        ICoordinateConverter converter,
+        string dataSourceLabel = "OpenStreetMap (Dữ liệu OSM cục bộ)")
+    {
+        string json = File.ReadAllText(filePath);
+        return ParseOverpassJson(json, converter, dataSourceLabel);
+    }
+
+    public static RoadGraph ParseOverpassJson(
+        string json,
+        ICoordinateConverter converter,
+        string dataSourceLabel = "OpenStreetMap (Overpass API)")
     {
         using var doc = JsonDocument.Parse(json);
         if (!doc.RootElement.TryGetProperty("elements", out var elements) || elements.ValueKind != JsonValueKind.Array)
-            return new RoadGraph(converter.CrsCode, "OpenStreetMap (Overpass API)", hasReliableSpeedData: false);
+            return new RoadGraph(converter.CrsCode, dataSourceLabel, hasReliableSpeedData: false);
 
         var rawNodes = new Dictionary<string, GeographicCoordinate>(StringComparer.Ordinal);
         var ways = new List<(string Id, List<string> NodeIds, RoadType RoadType, bool IsOneWay, bool ReverseOneWay, double SpeedMps, bool AllowsMotorVehicle, bool HasExplicitMaxSpeed)>();
@@ -117,7 +130,7 @@ public static class OsmRoadNetworkLoader
             }
         }
 
-        var graph = new RoadGraph(converter.CrsCode, "OpenStreetMap (Overpass API)", anyExplicitMaxSpeed);
+        var graph = new RoadGraph(converter.CrsCode, dataSourceLabel, anyExplicitMaxSpeed);
 
         foreach (var way in ways)
         {
@@ -197,18 +210,8 @@ public static class OsmRoadNetworkLoader
             }
         }
 
-        // Kết nối các điểm neo vào nút lưới gần nhất
-        int idx = 0;
-        foreach (var anchor in anchorCoordinates)
-        {
-            var (nearest, dist) = graph.SnapToNearestNode(anchor, converter);
-            if (nearest is not null)
-            {
-                string anchorId = $"anchor_{idx++}";
-                graph.AddNode(new RoadNode(anchorId, anchor, converter.ToPoint2D(anchor)));
-                Connect(graph, anchorId, nearest.Id, RoadType.Service, RoadGraph.DefaultSpeedMetersPerSecond(RoadType.Service));
-            }
-        }
+        // Đường nối từ tọa độ thực tế tới cạnh đường sẽ được chiếu vuông góc trực tiếp trên đồ thị (SnapToNearestEdgeAndInsertVirtualNode)
+        _ = anchorCoordinates;
 
         return graph;
     }
@@ -228,7 +231,7 @@ public static class OsmRoadNetworkLoader
         "primary" or "primary_link" => RoadType.Primary,
         "secondary" or "secondary_link" => RoadType.Secondary,
         "tertiary" or "tertiary_link" => RoadType.Tertiary,
-        "residential" => RoadType.Residential,
+        "residential" or "living_street" => RoadType.Residential,
         "service" => RoadType.Service,
         "footway" or "pedestrian" or "path" => RoadType.Footway,
         _ => RoadType.Unclassified

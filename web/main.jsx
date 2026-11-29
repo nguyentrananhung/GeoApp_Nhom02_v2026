@@ -8,6 +8,18 @@ import { Plot } from './Plot.jsx';
 import './style.css';
 
 const Walkthrough = lazy(() => import('./Walkthrough.jsx'));
+const MapAnalysis = lazy(() => import('./MapAnalysis.jsx'));
+const HospitalFinder = lazy(() => import('./HospitalFinder.jsx'));
+
+function useHashRoute() {
+  const [route, setRoute] = useState(() => window.location.hash.replace('#/', '') || 'map');
+  useEffect(() => {
+    const onChange = () => setRoute(window.location.hash.replace('#/', '') || 'map');
+    window.addEventListener('hashchange', onChange);
+    return () => window.removeEventListener('hashchange', onChange);
+  }, []);
+  return route;
+}
 
 const formatPreset = preset => `${preset.label} · ${preset.count} điểm`;
 const formatTime = new Intl.NumberFormat('vi', { maximumFractionDigits: 3 });
@@ -97,6 +109,7 @@ function Benchmark({ activePreset }) {
 }
 
 function App() {
+  const route = useHashRoute();
   const [view, setView] = useState('trace');
   const [presetId, setPresetId] = useState(presets[0].id);
   const [stage, setStage] = useState(0);
@@ -144,11 +157,18 @@ function App() {
   return <FluentProvider theme={webLightTheme}>
     <header className="topbar">
       <div className="shell topbar-inner">
-        <a href="#simulation" className="brand"><span aria-hidden="true">△</span>GeoApp</a>
-        <nav aria-label="Điều hướng"><a href="#simulation">Mô phỏng</a><a href="#benchmark">Benchmark</a></nav>
+        <a href="#/map" className="brand"><span aria-hidden="true">△</span>GeoApp</a>
+        <nav aria-label="Điều hướng">
+          <a href="#/map" aria-current={route === 'map' ? 'page' : undefined}>Không gian làm việc</a>
+          <a href="#/hospitals" aria-current={route === 'hospitals' ? 'page' : undefined}>Bản đồ bệnh viện</a>
+          <a href="#/simulation" aria-current={route === 'simulation' ? 'page' : undefined}>Phòng thuật toán</a>
+        </nav>
       </div>
     </header>
-    <main className="shell">
+    <main className={route === 'map' ? 'shell spatial-shell' : 'shell'}>
+      {route === 'map' && <Suspense fallback={<p role="status">Đang tải bản đồ…</p>}><MapAnalysis /></Suspense>}
+      {route === 'hospitals' && <Suspense fallback={<p role="status">Đang tải…</p>}><HospitalFinder /></Suspense>}
+      {route !== 'map' && route !== 'hospitals' && <>
       <section id="simulation" aria-labelledby="main-title">
         <div className="intro">
           <h1 id="main-title">Phòng thí nghiệm hình học</h1>
@@ -217,6 +237,7 @@ function App() {
         <span className="sr-only" role="status">{exportStatus}</span>
       </section>
       <Benchmark activePreset={presetId} />
+      </>}
     </main>
   </FluentProvider>;
 }

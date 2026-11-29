@@ -1,0 +1,43 @@
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { packager } from '@electron/packager';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+const cacheDirectory = process.env.GEOAPP_ELECTRON_ZIP_DIR;
+const temporaryRoot = resolve(tmpdir());
+const stage = await mkdtemp(join(temporaryRoot, 'geoapp-package-'));
+
+try {
+  await cp(join(root, 'dist'), join(stage, 'dist'), { recursive: true });
+  await cp(join(root, manifest.main), join(stage, manifest.main));
+  await cp(join(root, 'electron', 'icon.ico'), join(stage, 'electron', 'icon.ico'));
+  await writeFile(join(stage, 'package.json'), JSON.stringify({
+    name: manifest.name,
+    productName: manifest.productName,
+    description: manifest.description,
+    author: manifest.author,
+    version: manifest.version,
+    main: manifest.main,
+  }));
+
+  const paths = await packager({
+    dir: stage,
+    out: join(root, 'out'),
+    name: manifest.productName,
+    icon: join(root, 'electron', 'icon.ico'),
+    appVersion: manifest.version,
+    electronVersion: manifest.devDependencies.electron,
+    electronZipDir: cacheDirectory || undefined,
+    platform: 'win32',
+    arch: 'x64',
+    asar: true,
+    overwrite: true,
+    prune: false,
+  });
+  for (const path of paths) console.log(`Gói Windows đã tạo tại ${path}`);
+} finally {
+  if (dirname(stage) === temporaryRoot) await rm(stage, { recursive: true, force: true });
+}

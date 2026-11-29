@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GeoApp Nhóm 02 — Slide báo vệ</title>
+<style>
+  :root { --bg: #101d34; --ink: #eaf1ff; --muted: #9fb2d4; --brand: #6fe6cb; --accent: #ffbd72; --accent2: #91aaff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--ink); overflow: hidden; }
+  .deck { height: 100vh; position: relative; }
+  .slide { position: absolute; inset: 0; display: none; flex-direction: column; justify-content: center; padding: 6vh 8vw; }
+  .slide.active { display: flex; animation: fade .3s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
+  h1 { font-size: clamp(2.2rem, 6vw, 4rem); margin: 0 0 18px; line-height: 1.15; }
+  h2 { font-size: clamp(1.6rem, 4vw, 2.6rem); margin: 0 0 20px; color: var(--brand); }
+  p, li { font-size: clamp(1rem, 2.2vw, 1.35rem); line-height: 1.55; color: var(--ink); }
+  ul { padding-left: 1.2em; max-width: 60em; }
+  li { margin: 10px 0; }
+  li::marker { color: var(--accent); }
+  .muted { color: var(--muted); }
+  .brand { color: var(--brand); }
+  .accent { color: var(--accent); }
+  .accent2 { color: var(--accent2); }
+  code { background: #22345a; padding: 2px 8px; border-radius: 6px; font-size: .85em; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; width: 100%; }
+  .card { background: #182a46; border: 1px solid #2c4470; border-radius: 14px; padding: 20px 24px; }
+  .card h3 { margin: 0 0 10px; font-size: 1.15rem; color: var(--accent); }
+  .card p { font-size: 1rem; color: var(--muted); margin: 6px 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 1.05rem; margin: 18px 0; }
+  .node { background: #22345a; border: 1px solid #3b5a8f; border-radius: 10px; padding: 10px 16px; font-weight: 600; }
+  .arrow { color: var(--brand); font-weight: 700; }
+  table { border-collapse: collapse; font-size: clamp(.9rem, 1.8vw, 1.1rem); }
+  th, td { border: 1px solid #2c4470; padding: 8px 16px; text-align: left; }
+  th { background: #22345a; color: var(--brand); }
+  .pager { position: fixed; bottom: 18px; right: 26px; color: var(--muted); font-size: .95rem; z-index: 10; }
+  .hint { position: fixed; bottom: 18px; left: 26px; color: var(--muted); font-size: .85rem; z-index: 10; }
+  .big-stat { font-size: clamp(2.5rem, 7vw, 4.5rem); font-weight: 800; color: var(--brand); }
+  .center { text-align: center; align-items: center; }
+  .center ul { text-align: left; }
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+
+  <section class="slide center active">
+    <h1>GeoApp</h1>
+    <p class="muted" style="font-size:1.5rem">Mô phỏng hình học tính toán &amp; Smart Hospital Finder</p>
+    <p class="muted">Nhóm 02 · Năm học 2026 · Web / Desktop / CLI</p>
+  </section>
+
+  <section class="slide">
+    <h2>1 · Đặt vấn đề</h2>
+    <ul>
+      <li>Cho tập điểm 2D: tính <b class="brand">bao lồi</b>, <b class="accent">tam giác hóa Delaunay</b>, <b class="accent2">sơ đồ Voronoi</b>.</li>
+      <li>Ứng dụng thực tế: xác định <b>bệnh viện gần nhất</b> theo chuyên khoa và <b>đường đi thực tế</b> (Dijkstra / A*).</li>
+      <li>Yêu cầu: mô phỏng <b>từng bước</b> để dễ quan sát và học, trên cả 3 nền tảng.</li>
+    </ul>
+  </section>
+
+  <section class="slide">
+    <h2>2 · Cơ sở lý thuyết</h2>
+    <ul>
+      <li><b class="brand">Bao lồi</b> — Graham Scan / Monotone Chain, O(n log n).</li>
+      <li><b class="accent">Delaunay</b> — Bowyer–Watson, điều kiện đường tròn rỗng, O(n²) worst-case.</li>
+      <li><b class="accent2">Voronoi</b> — đối ngẫu của Delaunay + cắt nửa mặt phẳng (Sutherland–Hodgman).</li>
+      <li>Định tuyến — <b>Dijkstra</b> (mọi đích) và <b>A*</b> (heuristic Euclid) trên đồ thị đường.</li>
+    </ul>
+  </section>
+
+  <section class="slide">
+    <h2>3 · Kiến trúc tổng thể</h2>
+    <div class="flow">
+      <span class="node">GeoApp.IO<br><span class="muted">nạp dữ liệu</span></span>
+      <span class="arrow">→</span>
+      <span class="node">GeoApp.Core<br><span class="muted">geometry thuần</span></span>
+      <span class="arrow">→</span>
+      <span class="node">TV1: Hull + Delaunay</span>
+      <span class="arrow">→</span>
+      <span class="node">DTO DelaunayTriangulation</span>
+      <span class="arrow">→</span>
+      <span class="node">TV2: Voronoi</span>
+    </div>
+    <div class="flow">
+      <span class="node">Web (React)</span>
+      <span class="node">Desktop (Blazor)</span>
+      <span class="node">CLI</span>
+    </div>
+    <p class="muted">Xem <code>docs/uml/class-diagram.mmd</code></p>
+  </section>
+
+  <section class="slide">
+    <h2>4 · Giao tiếp TV1 ↔ TV2</h2>
+    <ul>
+      <li>Interface <code>ITriangulationSolver</code> / <code>IVoronoiSolver</code> + DTO <code>DelaunayTriangulation</code>.</li>
+      <li>TV2 không tính lại tam giác: dựng Voronoi từ đầu ra TV1 (đối ngẫu) hoặc độc lập bằng nửa mặt phẳng để <b>đối chiếu</b>.</li>
+    </ul>
+    <p class="muted">Sequence diagram: <code>docs/uml/sequence-pipeline-tv1-tv2.mmd</code></p>
+  </section>
+
+  <section class="slide">
+    <h2>5 · Demo 1 — Web từng bước</h2>
+    <ul>
+      <li><b class="brand">Bao lồi</b>: ngăn xếp, phép thử hướng rẽ, điểm bị loại.</li>
+      <li><b class="accent">Delaunay Bowyer–Watson</b>: đường tròn ngoại tiếp, biên vùng trống.</li>
+      <li><b class="accent2">Voronoi</b>: đối ngẫu &amp; nửa mặt phẳng, chọn điểm để so sánh ô.</li>
+      <li>Điều khiển: <b>Phát / Lùi / Tiếp</b>, thanh thời gian, xuất PNG.</li>
+    </ul>
+  </section>
+
+  <section class="slide">
+    <h2>6 · Demo 2 — Benchmark</h2>
+    <table>
+      <thead><tr><th>Bộ dữ liệu</th><th>Số điểm</th><th>4 thuật toán</th><th>Đầu ra</th></tr></thead>
+      <tbody>
+        <tr><td>uniform / dense / clusters / circle / grid / line</td><td>50–500</td><td>Hull ×2, Delaunay, Voronoi ×2</td><td>CSV / JSON</td></tr>
+      </tbody>
+    </table>
+    <p class="muted">Chạy trong Web Worker; độ phức tạp thực nghiệm khớp lý thuyết.</p>
+  </section>
+
+  <section class="slide">
+    <h2>7 · Demo 3 — Hospital Finder (Web &amp; Desktop)</h2>
+    <div class="flow">
+      <span class="node">Lọc chuyên khoa / cấp cứu</span>
+      <span class="arrow">→</span>
+      <span class="node">Voronoi (ô chứa người dùng)</span>
+      <span class="arrow">→</span>
+      <span class="node">RoadGraph (Overpass / lưới dự phòng)</span>
+      <span class="arrow">→</span>
+      <span class="node">Dijkstra + A*</span>
+    </div>
+    <p class="muted">Web mới đồng bộ tính năng này từ Desktop: <code>#/map</code> và <code>#/hospitals</code>.</p>
+  </section>
+
+  <section class="slide">
+    <h2>8 · Kết quả kiểm thử</h2>
+    <div class="cols">
+      <div class="card center"><div class="big-stat">77/77</div><p>test C# (Core, TV1, TV2) pass</p></div>
+      <div class="card center"><div class="big-stat">11/11</div><p>test web (node --test) pass</p></div>
+    </div>
+    <p class="muted">Xem <code>docs/bao-cao-kiem-thu.md</code></p>
+  </section>
+
+  <section class="slide">
+    <h2>9 · Phân công công việc</h2>
+    <ul>
+      <li><b class="brand">TV1</b> — Convex Hull &amp; Delaunay: Đức Anh.</li>
+      <li><b class="accent">TV2</b> — Voronoi (đối ngẫu &amp; nửa mặt phẳng): An Hưng.</li>
+      <li> Chung: Core, IO, 3 đầu ra, benchmark, tài liệu &amp; slide.</li>
+    </ul>
+    <p class="muted"><code>docs/phan-cong-cong-viec.md</code></p>
+  </section>
+
+  <section class="slide">
+    <h2>10 · Kết luận &amp; hướng phát triển</h2>
+    <ul>
+      <li>Hoàn thành mô phỏng từng bước + benchmark + Hospital Finder trên Web/Desktop/CLI.</li>
+      <li>Mở rộng: heap Fibonacci cho Dijkstra/A* trên đồ thị lớn, Voronoi có trọng số (Laguerre), bản đồ toàn Việt Nam.</li>
+    </ul>
+  </section>
+
+  <section class="slide center">
+    <h1>Cảm ơn!</h1>
+    <p class="muted">Câu hỏi &amp; thảo luận</p>
+  </section>
+
+</div>
+<div class="hint">← → hoặc click để chuyển slide</div>
+<div class="pager" id="pager"></div>
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  const pager = document.getElementById('pager');
+  let index = 0;
+  function show(i) {
+    index = (i + slides.length) % slides.length;
+    slides.forEach((s, k) => s.classList.toggle('active', k === index));
+    pager.textContent = `${index + 1} / ${slides.length}`;
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') show(index + 1);
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') show(index - 1);
+    if (e.key === 'Home') show(0);
+  });
+  document.getElementById('deck').addEventListener('click', () => show(index + 1));
+  show(0);
+</script>
+</body>
+</html>

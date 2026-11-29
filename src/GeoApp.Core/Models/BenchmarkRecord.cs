@@ -1,4 +1,13 @@
+using System.Text.Json.Serialization;
+
 namespace GeoApp.Core.Models;
+
+public enum BenchmarkStatus
+{
+    Completed,
+    Failed,
+    Skipped
+}
 
 /// <summary>
 /// Một dòng benchmark: preset (cỡ N) × solver × số đo thời gian / số phần tử / vòng lặp.
@@ -19,6 +28,11 @@ public sealed class BenchmarkRecord
     public required int ElementCount { get; init; }
 
     public required int Iterations { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public BenchmarkStatus Status { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Message { get; init; }
 
     public double ElementsPerMs => ElapsedMs > 0 ? ElementCount / ElapsedMs : 0.0;
 }

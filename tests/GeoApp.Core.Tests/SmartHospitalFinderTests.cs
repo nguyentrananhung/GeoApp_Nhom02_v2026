@@ -117,4 +117,38 @@ public sealed class SmartHospitalFinderTests
         Assert.Equal(dijH2.TotalDistanceMeters, aStarH2.TotalDistanceMeters, 6);
         Assert.True(aStarH2.VisitedNodeCount <= dijH2.VisitedNodeCount);
     }
+
+    [Fact]
+    public void SnapToNearestEdgeAndInsertVirtualNode_ProjectsOntoRoadSegmentWithoutBacktracking()
+    {
+        var converter = UtmCoordinateConverter.ForRegion(new GeographicCoordinate(105.84, 21.02));
+        var graph = new RoadGraph(converter.CrsCode);
+
+        // Một đoạn đường thẳng dài từ Tây sang Đông (A -> B)
+        var a = new GeographicCoordinate(105.835, 21.020);
+        var b = new GeographicCoordinate(105.845, 21.020);
+        graph.AddNode(new RoadNode("A", a, converter.ToPoint2D(a)));
+        graph.AddNode(new RoadNode("B", b, converter.ToPoint2D(b)));
+        double distAb = converter.ToPoint2D(a).DistanceTo(converter.ToPoint2D(b));
+        graph.AddEdge(new RoadEdge("road_ab", "A", "B", distAb, distAb / 10.0, RoadType.Primary, IsOneWay: false, AllowsMotorVehicle: true));
+
+        // Người dùng và bệnh viện nằm lệch nhẹ về phía Bắc của đoạn đường ở giữa A và B
+        var user = new GeographicCoordinate(105.838, 21.0203);
+        var hospital = new GeographicCoordinate(105.842, 21.0203);
+
+        var (uNode, _) = graph.SnapToNearestEdgeAndInsertVirtualNode("snap_u", user, converter);
+        var (hNode, _) = graph.SnapToNearestEdgeAndInsertVirtualNode("snap_h", hospital, converter);
+
+        Assert.NotNull(uNode);
+        Assert.NotNull(hNode);
+
+        var dijkstra = new DijkstraAlgorithm();
+        var path = dijkstra.FindShortestPath(graph, uNode!.Id, hNode!.Id, RoutingCriterion.ShortestDistance);
+
+        Assert.True(path.Found);
+        // Đường đi phải đi thẳng từ snap_u -> snap_h trên đoạn AB, không vòng qua A hoặc B
+        Assert.Equal(["snap_u", "snap_h"], path.NodeIds);
+        double expectedDist = converter.ToPoint2D(uNode.Coordinate).DistanceTo(converter.ToPoint2D(hNode.Coordinate));
+        Assert.InRange(path.TotalDistanceMeters, expectedDist - 1.0, expectedDist + 1.0);
+    }
 }

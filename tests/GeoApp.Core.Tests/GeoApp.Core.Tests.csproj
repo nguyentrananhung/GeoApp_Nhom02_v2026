@@ -16,12 +16,14 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\GeoApp.Core\GeoApp.Core.csproj" />
     <ProjectReference Include="..\..\src\GeoApp.Core.TV1\GeoApp.Core.TV1.csproj" />
     <ProjectReference Include="..\..\src\GeoApp.Core.TV2\GeoApp.Core.TV2.csproj" />
+    <ProjectReference Include="..\..\src\GeoApp.Desktop\GeoApp.Desktop.csproj" />
     <ProjectReference Include="..\..\src\GeoApp.IO\GeoApp.IO.csproj" />
   </ItemGroup>
 

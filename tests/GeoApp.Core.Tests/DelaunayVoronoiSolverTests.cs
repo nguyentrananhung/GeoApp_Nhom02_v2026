@@ -39,7 +39,7 @@ public class DelaunayVoronoiSolverTests
         var solver = new DelaunaySolver();
         var result = solver.Solve(points, _config);
 
-        Assert.Equal(1, result.Geometry.Count);
+        Assert.Single(result.Geometry);
     }
 
     [Fact]

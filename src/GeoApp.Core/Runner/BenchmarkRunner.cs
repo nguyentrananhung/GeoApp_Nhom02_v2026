@@ -26,57 +26,80 @@ public sealed class BenchmarkRunner
         _tv2Solvers = tv2Solvers;
     }
 
-    public List<BenchmarkRecord> Run(IReadOnlyList<(string PresetName, IReadOnlyList<Point2D> Points, ExperimentConfig Config)> cases)
+    public List<BenchmarkRecord> Run(
+        IReadOnlyList<(string PresetName, IReadOnlyList<Point2D> Points, ExperimentConfig Config)> cases,
+        bool continueOnGeometryError = false)
     {
         var records = new List<BenchmarkRecord>();
         foreach (var (presetName, points, config) in cases)
         {
-            if (points.Count < 3)
+            if (points.Count < 3 && !continueOnGeometryError)
                 throw new EmptyPointSetException();
 
-            foreach (var solver in _tv1Solvers)
-            {
-                var result = solver.Solve(points, config);
+            void AddRecord(string name, string member, double elapsedMs, int count, int iterations,
+                BenchmarkStatus status = BenchmarkStatus.Completed, string? message = null) =>
                 records.Add(new BenchmarkRecord
                 {
                     PresetName = presetName,
                     PointCountN = points.Count,
-                    SolverName = result.SolverName,
-                    Member = "TV1",
-                    ElapsedMs = result.ElapsedMs,
-                    ElementCount = result.Geometry.Count,
-                    Iterations = result.Iterations
+                    SolverName = name,
+                    Member = member,
+                    ElapsedMs = elapsedMs,
+                    ElementCount = count,
+                    Iterations = iterations,
+                    Status = status,
+                    Message = message
+                });
+
+            void RunAlgorithm(string name, string member, Action measure)
+            {
+                try
+                {
+                    if (points.Count < 3)
+                        throw new EmptyPointSetException();
+                    measure();
+                }
+                catch (GeometryException ex) when (continueOnGeometryError)
+                {
+                    AddRecord(name, member, 0, 0, 0, BenchmarkStatus.Failed, ex.Message);
+                }
+            }
+
+            foreach (var solver in _tv1Solvers)
+            {
+                RunAlgorithm(solver.Name, "TV1", () =>
+                {
+                    var result = solver.Solve(points, config);
+                    AddRecord(result.SolverName, "TV1", result.ElapsedMs, result.Geometry.Count, result.Iterations);
                 });
             }
 
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            var delaunay = _triangulationSolver.Triangulate(points, config);
-            double delaunayMs = sw.Elapsed.TotalMilliseconds;
-            records.Add(new BenchmarkRecord
+            DelaunayTriangulation? delaunay = null;
+            RunAlgorithm(_triangulationSolver.Name, "TV1", () =>
             {
-                PresetName = presetName,
-                PointCountN = points.Count,
-                SolverName = _triangulationSolver.Name,
-                Member = "TV1",
-                ElapsedMs = delaunayMs,
-                ElementCount = delaunay.Triangles.Count,
-                Iterations = delaunay.Triangles.Count
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                delaunay = _triangulationSolver.Triangulate(points, config);
+                sw.Stop();
+                AddRecord(_triangulationSolver.Name, "TV1", sw.Elapsed.TotalMilliseconds,
+                    delaunay.Triangles.Count, delaunay.Triangles.Count);
             });
 
             foreach (var voronoiSolver in _tv2Solvers)
             {
-                sw.Restart();
-                var diagram = voronoiSolver.BuildVoronoi(delaunay, config);
-                sw.Stop();
-                records.Add(new BenchmarkRecord
+                if (delaunay is null)
                 {
-                    PresetName = presetName,
-                    PointCountN = points.Count,
-                    SolverName = voronoiSolver.Name,
-                    Member = "TV2",
-                    ElapsedMs = sw.Elapsed.TotalMilliseconds,
-                    ElementCount = diagram.CellCount,
-                    Iterations = diagram.CellCount
+                    AddRecord(voronoiSolver.Name, "TV2", 0, 0, 0, BenchmarkStatus.Skipped,
+                        "Cần kết quả tam giác hóa Delaunay.");
+                    continue;
+                }
+
+                RunAlgorithm(voronoiSolver.Name, "TV2", () =>
+                {
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    var diagram = voronoiSolver.BuildVoronoi(delaunay, config);
+                    sw.Stop();
+                    AddRecord(voronoiSolver.Name, "TV2", sw.Elapsed.TotalMilliseconds,
+                        diagram.CellCount, diagram.CellCount);
                 });
             }
         }

@@ -86,9 +86,22 @@
                     <li><span class="legend-dot muted"></span>Không đạt / Chưa chọn</li>
                 </ul>
 
-                @if (_summary is not null)
+                @if (_summary is { EligibleHospitalCount: > 0 })
                 {
                     <div class="hospital-results-section">
+                        @if (_summary.IsUsingFallbackGrid && !string.IsNullOrWhiteSpace(_summary.Notice))
+                        {
+                            <div class="safety-banner" role="status">
+                                <strong>Lưu ý dữ liệu đường:</strong> @_summary.Notice
+                            </div>
+                        }
+                        <p>
+                            Xếp hạng trong @_summary.RoadCandidateCount/@_summary.EligibleHospitalCount bệnh viện phù hợp được chọn theo khoảng cách chim bay.
+                            @if (_summary.OutsideRoadCoverageCount > 0)
+                            {
+                                <span>@_summary.OutsideRoadCoverageCount ứng viên nằm ngoài vùng dữ liệu đường.</span>
+                            }
+                        </p>
                         <div class="comparison-strip">
                             <div class="compare-card">
                                 <small>Nearest hospital by straight-line distance (Voronoi Euclid)</small>
@@ -132,12 +145,12 @@
                                                 <span class="tag tag-euclid">Gần nhất chim bay</span>
                                             }
                                         </div>
-                                        <FluentButton OnClick="@(() => FocusHospitalRoute(item))">Xem tuyến đường</FluentButton>
+                                        <FluentButton OnClick="@(() => FocusHospitalRoute(item))" Disabled="@(item.RouteCoordinates.Count == 0)">Xem tuyến đường</FluentButton>
                                     </div>
                                     <p class="result-meta">@h.Address @(string.IsNullOrWhiteSpace(h.PhoneNumber) ? "" : $"· ĐT: {h.PhoneNumber}")</p>
                                     <div class="result-metrics">
                                         <span>Đường chim bay: <strong>@FormatDistance(item.StraightLineDistanceMeters)</strong></span>
-                                        <span>Đường giao thông: <strong>@(item.RoadDistanceMeters.HasValue ? FormatDistance(item.RoadDistanceMeters.Value) : "Chưa có đường")</strong></span>
+                                        <span>Đường giao thông: <strong>@(item.IsOutsideRoadCoverage ? "Ngoài vùng dữ liệu đường" : item.RoadDistanceMeters.HasValue ? FormatDistance(item.RoadDistanceMeters.Value) : "Chưa có đường")</strong></span>
                                         <span>Thời gian ước tính: <strong>@FormatDuration(item.EstimatedDurationSeconds)</strong> @(_summary.HasReliableSpeedData ? "" : "(ước lượng theo loại đường)")</span>
                                     </div>
                                     <div class="result-metrics">
